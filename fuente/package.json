@@ -1,0 +1,17 @@
+{
+  "name": "mi-libreta-movil",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "esbuild start.tsx --bundle --platform=browser --format=iife --jsx=automatic --target=safari16 --minify --legal-comments=eof --outfile=../libreta.js"
+  },
+  "dependencies": {
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "zod": "3.25.76",
+    "lucide-react": "1.31.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.0"
+  }
+}
