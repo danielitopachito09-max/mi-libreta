@@ -1,4 +1,4 @@
-# Mi libreta para iPhone
+# Cambios Daniel para iPhone
 
 Registra cambios entre USDT y efectivo. Consulta tu ganancia de lunes a domingo, anota deudas y registra abonos. Los datos se guardan en el dispositivo. Cada teléfono o computadora tiene su propia libreta.
 
@@ -11,13 +11,13 @@ Registra cambios entre USDT y efectivo. Consulta tu ganancia de lunes a domingo,
 
 ## Ponerla en la pantalla de inicio
 
-En Safari pulsa **Compartir** (el cuadrado con flecha hacia arriba) y **Agregar a inicio** o **Añadir a pantalla de inicio**. Si aparece **Abrir como app web**, actívalo. Toca **Agregar**. Abre **Mi libreta** desde el ícono con internet la primera vez. Cuando al pie aparezca **Disponible sin internet**, puedes usarla sin conexión.
+En Safari pulsa **Compartir** (el cuadrado con flecha hacia arriba) y **Agregar a inicio** o **Añadir a pantalla de inicio**. Si aparece **Abrir como app web**, actívalo. Toca **Agregar**. Abre **Cambios Daniel** desde el ícono con internet la primera vez. Cuando al pie aparezca **Disponible sin internet**, puedes usarla sin conexión.
 
 ## Traer tus cambios y deudas
 
 1. En la aplicación anterior, abre **Copia de seguridad → Descargar copia**.
 2. Guarda ese archivo JSON en **Archivos** de tu iPhone. Es una copia privada de tus cuentas.
-3. En el ícono de **Mi libreta** que acabas de añadir, toca **Traer mi copia anterior**, luego **Abrir una copia guardada**. Elige el archivo, revisa cuántos movimientos encontró y pulsa **Confirmar restauración**. La restauración reemplaza lo que haya en esa libreta.
+3. En el ícono de **Cambios Daniel** que acabas de añadir, toca **Traer mi copia anterior**, luego **Abrir una copia guardada**. Elige el archivo, revisa cuántos movimientos encontró y pulsa **Confirmar restauración**. La restauración reemplaza lo que haya en esa libreta.
 4. Descarga otra copia después de registrar movimientos importantes y antes de borrar datos del navegador o cambiar de teléfono. En una pantalla pequeña, **Copia de seguridad** es el botón de la flecha hacia abajo que aparece arriba.
 
 ## Editar el código

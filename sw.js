@@ -1,9 +1,9 @@
 // Si publicas una versión nueva, cambia la versión de la caché.
 const scope = self.registration.scope;
 const cachePrefix = "mi-libreta@" + scope + ":";
-const cacheName = cachePrefix + "v2";
+const cacheName = cachePrefix + "v3";
 const files = ["index.html", "libreta.js", "estilo.css", "manifest.webmanifest",
-  "icono-180.png", "icono-192.png", "icono-512.png"];
+  "icono-180.png?v=3", "icono-192.png?v=3", "icono-512.png?v=3"];
 const resources = new Set(files.map(file => new URL(file, scope).href));
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
