@@ -1,0 +1,41 @@
+name: Comprobar conexión de los avisos
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/comprobar-avisos.yml'
+      - 'fuente/lib/notifications.ts'
+      - 'sw.js'
+permissions: {}
+jobs:
+  conexion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verificar acceso desde el origen de la app
+        shell: python
+        run: |
+          import json, urllib.error, urllib.request
+          host = "https://avisos-cambios-daniel.jocundsquirrel6.chatgpt.site"
+          origin = "https://danielitopachito09-max.github.io"
+          def check(method, path, headers, expected):
+              request = urllib.request.Request(host + path, method=method, headers={"Origin":origin, **headers})
+              try:
+                  response = urllib.request.urlopen(request, timeout=20)
+              except urllib.error.HTTPError as error:
+                  response = error
+              with response:
+                  print(method, path, response.status, "origen:", response.headers.get_all("Access-Control-Allow-Origin"), "tipo:", response.headers.get("Content-Type"), flush=True)
+                  ok = response.status == expected and response.headers.get_all("Access-Control-Allow-Origin") == [origin]
+                  if method == "GET" and response.status == 200:
+                      ok = ok and len(json.load(response)["key"]) == 87
+                  if method == "OPTIONS":
+                      allowed = response.headers.get("Access-Control-Allow-Headers","").lower()
+                      ok = ok and "authorization" in allowed and "content-type" in allowed
+                  return ok
+          results = [
+              check("GET", "/key", {}, 200),
+              check("OPTIONS", "/sync", {"Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"authorization,content-type"}, 204),
+              check("POST", "/sync", {}, 403),
+          ]
+          assert all(results), "El servicio no satisface el contrato de conexión del navegador."
