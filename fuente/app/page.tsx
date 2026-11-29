@@ -1,20 +1,20 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {ArrowLeftRight,ArrowUpRight,ArrowDownLeft,Banknote,Wallet,CalendarDays,ChevronLeft,ChevronRight,ChevronDown,Download,Plus,Check,LockKeyhole,Pencil,ReceiptText,ArrowRight,PiggyBank} from "lucide-react";
-import {bookSchema,curr,dateKey,dayName,fmt,fresh,monday,outstanding,shift,weekData,type Book,type Exchange,type Debt,type Deposit} from "../lib/ledger";
+import {ArrowLeftRight,ArrowUpRight,ArrowDownLeft,Banknote,Wallet,CalendarDays,ChevronLeft,ChevronRight,Download,Plus,Check,LockKeyhole,Pencil,PiggyBank} from "lucide-react";
+import {bookSchema,bookWithExchange,replaceItem,dateKey,dayName,fmt,fresh,monday,shift,weekData,type Book,type Exchange,type Receivable,type AccountSide,type Deposit} from "../lib/ledger";
 import {Dialog,ExchangeForm,DebtForm,PaymentForm,DepositForm} from "./forms";
 import {Savings} from "./savings";
+import {Accounts, AccountSwitch} from "./accounts";
 const sections = {
  exchanges: {label: "Cambios", icon: ArrowLeftRight, title: "Mis cambios", detail: "Cambios de efectivo y USDT, de lunes a domingo.", action: "Nuevo cambio", form: "exchange"},
- debts: {label: "Deudas", icon: Wallet, title: "Mis deudas", detail: "A quién le debes, cuánto has abonado y cuánto queda.", action: "Nueva deuda", form: "debt"},
+ debts: {label: "Deudas", icon: Wallet, title: "Mis deudas", detail: "Lleva tus cuentas por pagar y por cobrar.", action: "Nueva deuda", form: "debt"},
  savings: {label: "Ahorros", icon: PiggyBank, title: "Mis ahorros", detail: "Tu fondo para empezar a cambiar con tu propia plata.", action: "Anotar ahorro", form: "deposit"},
 } as const;
 type Section = keyof typeof sections;
-type Modal={type:"exchange",item?:Exchange}|{type:"debt",item?:Debt}|{type:"payment",item:Debt}|{type:"deposit",item?:Deposit}|{type:"backup"}|{type:"group"}|null;
+type Modal={type:"exchange",item?:Exchange}|{type:"debt",item?:Receivable}|{type:"payment",item:Receivable}|{type:"deposit",item?:Deposit}|{type:"backup"}|{type:"group"}|null;
 import {ChangedBook,readBook,writeBook} from "../lib/storage";
 import {Backup} from "./backup";
 import type {Session} from "../lib/vault";
-function replaceItem<T extends {id:string}>(list:T[],item:T){return list.some(r=>r.id===item.id)?list.map(r=>r.id===item.id?item:r):[...list,item]}
 function GroupPayment({book,onSave,busy}:{book:Book,onSave:(b:Book)=>Promise<void>,busy:boolean}){
  const pending=book.exchanges.filter(e=>e.gain===null); const [ids,setIds]=useState<string[]>([]),[amount,setAmount]=useState("");
  const rows=pending.filter(r=>ids.includes(r.id)); const total=rows.reduce((s,r)=>s+r.cash,0);const cents=Math.round(Number(amount)*100);
@@ -30,7 +30,7 @@ export default function Home({session,onSecurity,onCheckLock,pickBackup,pendingF
  session:Session|null; onSecurity:()=>void; onCheckLock:()=>void; pickBackup:()=>void; pendingFile:File|null; clearFile:()=>void;
 }){
  const [book,setBook]=useState<Book>(fresh),[rev,setRev]=useState(0),[ready,setReady]=useState(false),[offline,setOffline]=useState(false),[err,setErr]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
- const [view,V]=useState<Section>("exchanges"),[selected,setWeek]=useState(()=>monday(dateKey(new Date()))),[modal,M]=useState<Modal>(null),[filter,F]=useState("Pendientes"),[expanded,expand]=useState("");
+ const [view,V]=useState<Section>("exchanges"),[selected,setWeek]=useState(()=>monday(dateKey(new Date()))),[modal,M]=useState<Modal>(null),[side,setSide]=useState<AccountSide>("debts");
  const saving=useRef(false);
  useEffect(()=>{if(pendingFile)M({type:"backup"});},[pendingFile]);
  async function refresh(){
@@ -63,8 +63,14 @@ export default function Home({session,onSecurity,onCheckLock,pickBackup,pendingF
   }finally{setBusy(false);saving.current=false}
  }
  function open(m:Modal){setErr("");clearFile();M(m)}
- const week=weekData(book,selected),debts=book.debts.filter(d=>filter==="Todas"||(filter==="Pendientes"?outstanding(d)>0:outstanding(d)===0)).slice().reverse(),openDebts=book.debts.filter(d=>outstanding(d)>0);
- const debtTotals=curr.map(currency=>({currency,amount:openDebts.filter(d=>d.currency===currency).reduce((s,d)=>s+outstanding(d),0)})).filter(x=>x.amount>0);
+ const week=weekData(book,selected);
+ const incoming=side==="receivables";
+ const people=Array.from(new Set(book.receivables.map(entry=>entry.person)));
+ function saveAccount(item:Receivable){return save({...book,[side]:replaceItem(book[side],item)})}
+ async function saveExchange(item:Exchange,debtor:string){
+   try { await save(bookWithExchange(book,item,debtor)); }
+   catch(error){setErr(error instanceof Error ? error.message : "Revisa los datos del cambio.");}
+ }
  const weekText=dayName(selected)+" – "+dayName(shift(selected,6),{day:"numeric",month:"short",year:"numeric"});
  const section = sections[view];
  return <><header><div className="navwrap"><div className="brand"><img className="brand-icon" src="./icono-192.png?v=3" width="38" height="38" alt=""/><span>Cambios <b>Daniel</b></span></div><nav aria-label="Secciones">
@@ -76,7 +82,7 @@ export default function Home({session,onSecurity,onCheckLock,pickBackup,pendingF
    })}
  </nav><button className="pin-action" disabled={!ready} onClick={onSecurity}><LockKeyhole size={16}/>{session ? "Bloquear" : "Activar PIN"}</button><button className="backup" aria-label="Copia de seguridad" title="Copia de seguridad" disabled={!ready} onClick={()=>open({type:"backup"})}><Download size={16}/><span>Copia de seguridad</span></button></div></header>
  <main><div className="pagehead"><div><h1>{section.title}</h1><p>{section.detail}</p></div>
-   <button className="primary" disabled={!ready} onClick={() => open({type: section.form})}><Plus size={18}/>{section.action}</button>
+   <button className="primary" disabled={!ready} onClick={() => open({type: section.form})}><Plus size={18}/>{view==="debts"&&incoming?"Anotar cuenta":section.action}</button>
  </div>
  {err&&!modal&&<div role="alert" className="alert">{err} <button onClick={refresh}>Volver a cargar</button></div>}
  {!ready?<div className="panel empty"><p role="status">{err?"Almacenamiento no disponible":"Abriendo tu libreta…"}</p></div>: view === "savings" ? <Savings deposits={book.savings} onEdit={item => open({type: "deposit", item})}/> : view === "exchanges" ? <><div className="period"><div className="period-label"><CalendarDays size={16}/><strong>{weekText}</strong></div><div className="weeknav"><button className="icon" aria-label="Semana anterior" onClick={()=>setWeek(shift(selected,-7))}><ChevronLeft size={16}/></button><label className="date-picker" title="Elegir otra semana"><CalendarDays size={16}/><input aria-label="Fecha de la semana" type="date" value={selected} onChange={e=>{if(e.target.value)setWeek(monday(e.target.value))}}/></label><button className="icon" aria-label="Semana siguiente" onClick={()=>setWeek(shift(selected,7))}><ChevronRight size={16}/></button><button className="today" onClick={()=>setWeek(monday(dateKey(new Date())))}>Esta semana</button></div></div>
@@ -85,14 +91,16 @@ export default function Home({session,onSecurity,onCheckLock,pickBackup,pendingF
  <div className="metric"><span className="metricicon blue"><ArrowLeftRight size={19}/></span><div><span>Cambios registrados</span><strong>{week.rows.length}</strong></div></div></section>
  <section className="panel"><div className="sectionhead"><h2>Movimientos de la semana</h2>{book.exchanges.filter(r=>r.gain===null).length>=2&&<button className="ghost" onClick={()=>open({type:"group"})}>Repartir pago</button>}</div>
  {week.rows.length?<div className="tablewrap"><table><thead><tr><th>Operación</th><th>Fecha</th><th className="num">Efectivo (USD)</th><th className="num">Monto en USDT</th><th className="num">Mi ganancia</th><th><span className="sr">Editar</span></th></tr></thead><tbody>{week.rows.map(r=><tr key={r.id}><td><div className="operation"><span className={"op-icon "+(r.direction==="Efectivo"?"alt":"")}>{r.direction==="USDT"?<ArrowUpRight size={17}/>:<ArrowDownLeft size={17}/>}</span><div><b>Entregué {r.direction==="USDT"?"USDT":"efectivo"}</b><small><span className="mdate">{dayName(r.date)} · </span>Cambio al {String(r.rate).replace(".",",")} %</small></div></div></td><td>{dayName(r.date)}</td><td className="num">{fmt(r.cash)}</td><td className="num">{fmt(r.usdt)}</td><td className="num gain">{r.gain===null?"Pendiente":fmt(r.gain)+" USD"}</td><td><button className="icon edit" aria-label={"Editar cambio del "+dayName(r.date)+" por "+fmt(r.cash)+" USD"} onClick={()=>open({type:"exchange",item:r})}><Pencil size={15}/></button></td></tr>)}</tbody></table></div>:<div className="empty"><ArrowLeftRight/><h3>Sin cambios esta semana</h3><p>Registra una operación o elige otra semana.</p>{book.exchanges.length===0&&<button className="ghost" onClick={()=>open({type:"backup"})}>Traer mi copia anterior</button>}</div>}</section></>:<>
- <div className="debt-top"><div className="debtmetric"><span className="hero-label"><span className="glow"/>Saldo pendiente</span>{debtTotals.length?debtTotals.map(x=><strong key={x.currency}>{fmt(x.amount)} <small>{x.currency}</small></strong>):<strong>0,00</strong>}</div><div className="debtcount"><Wallet/><span>Deudas pendientes</span><b>{openDebts.length}</b></div></div>
- <section className="panel"><div className="sectionhead"><h2>Cuentas por pagar</h2><select className="filter" value={filter} onChange={e=>F(e.target.value)}>{["Pendientes","Pagadas","Todas"].map(x=><option key={x}>{x}</option>)}</select></div>
- {!debts.length?<div className="empty"><span className="empty-icon"><ReceiptText size={26}/></span><h3>{filter==="Pagadas"?"Aún no hay deudas pagadas":"No hay deudas en esta lista"}</h3>{filter!=="Pagadas"&&<button className="ghost" onClick={()=>open({type:"debt"})}>Anotar una deuda <ArrowRight size={15}/></button>}</div>:debts.map(d=>{const bal=outstanding(d);return <article key={d.id} className="debtrow"><div className="debtline"><div className="operation"><span className="op-icon creditor">{d.person.slice(0,1).toUpperCase()}</span><div><b>{d.person}</b><small>{d.note||dayName(d.date)}</small></div></div><div className="debt-actions"><strong>{fmt(bal)} {d.currency}</strong>{bal>0?<button className="ghost" onClick={()=>open({type:"payment",item:d})}>Abonar</button>:<span className="pill">Pagada</span>}<button className="icon" aria-label={"Editar deuda de "+d.person} onClick={()=>open({type:"debt",item:d})}><Pencil size={15}/></button></div></div><button className="textlink" onClick={()=>expand(expanded===d.id?"":d.id)}>Detalle y abonos ({d.payments.length}) <ChevronDown size={14}/></button>{expanded===d.id&&<div className="history"><p>{dayName(d.date)} · Deuda original <b>{fmt(d.amount)} {d.currency}</b></p>{d.payments.map(p=><p key={p.id}>{dayName(p.date)} · Abono <b>{fmt(p.amount)} {d.currency}</b></p>)}</div>}</article>})}</section></>}
+ <AccountSwitch side={side} change={setSide}/>
+ <Accounts key={side} side={side} entries={book[side]} create={()=>open({type:"debt"})}
+   edit={item=>open({type:"debt",item})} pay={item=>open({type:"payment",item})}/>
+ </>}
+
  <footer><LockKeyhole size={13}/> Guardado en este dispositivo{offline?" · Disponible sin internet":""}</footer></main>
- {modal&&<Dialog title={modal.type==="exchange"?(modal.item?"Editar cambio":"Nuevo cambio"):modal.type==="debt"?(modal.item?"Editar deuda":"Nueva deuda"):modal.type==="deposit"?(modal.item?"Editar ahorro":"Anotar ahorro"):modal.type==="payment"?"Registrar abono":modal.type==="group"?"Repartir pago conjunto":"Copia de seguridad"} onClose={()=>{if(!busy){M(null);clearFile();}}}>{err&&<p role="alert" className="alert">{err}</p>}
- {modal.type==="exchange"&&<ExchangeForm item={modal.item} busy={busy} save={async e=>{await save({...book,exchanges:replaceItem(book.exchanges,e)})}}/>}
- {modal.type==="debt"&&<DebtForm item={modal.item} busy={busy} save={async d=>{await save({...book,debts:replaceItem(book.debts,d)})}}/>}
- {modal.type==="payment"&&<PaymentForm debt={modal.item} busy={busy} save={async d=>{await save({...book,debts:replaceItem(book.debts,d)})}}/>}
+ {modal&&<Dialog title={modal.type==="exchange"?(modal.item?"Editar cambio":"Nuevo cambio"):modal.type==="debt"?(incoming?(modal.item?"Editar cuenta":"Anotar cuenta"):(modal.item?"Editar deuda":"Nueva deuda")):modal.type==="deposit"?(modal.item?"Editar ahorro":"Anotar ahorro"):modal.type==="payment"?(incoming?"Registrar cobro":"Registrar abono"):modal.type==="group"?"Repartir pago conjunto":"Copia de seguridad"} onClose={()=>{if(!busy){M(null);clearFile();}}}>{err&&<p role="alert" className="alert">{err}</p>}
+ {modal.type==="exchange"&&<ExchangeForm item={modal.item} busy={busy} linked={modal.item && book.receivables.find(row=>row.exchangeId===modal.item?.id)} people={people} save={saveExchange}/>}
+ {modal.type==="debt"&&<DebtForm item={modal.item} busy={busy} side={side} save={saveAccount}/>}
+ {modal.type==="payment"&&<PaymentForm debt={modal.item} busy={busy} side={side} save={saveAccount}/>}
  {modal.type==="deposit"&&<DepositForm item={modal.item} busy={busy} save={deposit => save({...book, savings: replaceItem(book.savings, deposit)})}/>}
  {modal.type==="group"&&<GroupPayment book={book} busy={busy} onSave={save}/>}
  {modal.type==="backup"&&<Backup book={book} session={session} file={pendingFile} pick={pickBackup} busy={busy} save={save}/> }

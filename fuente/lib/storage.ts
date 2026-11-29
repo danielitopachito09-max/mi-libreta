@@ -8,7 +8,7 @@ let database: Promise<IDBDatabase> | undefined;
 function getDatabase() {
   if (database) return database;
   database = new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("mi-libreta:"+locationKey, 3);
+    const request = indexedDB.open("mi-libreta:"+locationKey, 4);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains("libretas")) db.createObjectStore("libretas");

@@ -6,21 +6,41 @@ const text=z.string().trim().max(200);
 export const curr=["USD","USDT","COP","VES"] as const;
 const exchange=z.object({id,date,direction:z.enum(["USDT","Efectivo"]),cash:money.positive(),usdt:money.positive(),rate:z.number().finite().min(0).max(100),personal:z.number().finite().min(0).max(100).nullable(),gain:money.nullable(),note:text});
 const payment=z.object({id,date,amount:money.positive()});
-const debt=z.object({id,date,person:text.min(1),currency:z.enum(curr),amount:money.positive(),note:text,payments:z.array(payment).max(15000)}).refine(d=>d.payments.every(p=>p.date>=d.date)&&d.payments.reduce((s,p)=>s+p.amount,0)<=d.amount&&new Set(d.payments.map(p=>p.id)).size===d.payments.length);
+const account = z.object({id, date, person:text.min(1), currency:z.enum(curr), amount:money.positive(), note:text, payments:z.array(payment).max(15000)});
+function validPayments(entry: z.infer<typeof account>) {
+ return entry.payments.every(p => p.date >= entry.date)
+   && entry.payments.reduce((sum,p) => sum + p.amount,0) <= entry.amount
+   && new Set(entry.payments.map(p => p.id)).size === entry.payments.length;
+}
+const debt = account.refine(validPayments);
+const receivable = account.extend({exchangeId:id.optional()}).refine(validPayments);
 const deposit = z.object({id, date, amount: money.positive(), note: text});
 export const bookSchema = z.object({
  exchanges: z.array(exchange).max(25000),
  debts: z.array(debt).max(15000),
+ receivables: z.array(receivable).max(15000).default(() => []),
  savings: z.array(deposit).max(15000).default(() => []),
-}).refine(book => [book.exchanges, book.debts, book.savings].every(
+}).refine(book => [book.exchanges, book.debts, book.receivables, book.savings].every(
  entries => new Set(entries.map(entry => entry.id)).size === entries.length
-));
+ )).refine(book => {
+ const exchanges = new Map(book.exchanges.map(entry => [entry.id,entry]));
+ const linked = new Set<string>();
+ return book.receivables.every(entry => {
+   if (!entry.exchangeId) return true;
+   const source = exchanges.get(entry.exchangeId);
+   if (!source || linked.has(entry.exchangeId) || entry.currency !== "USD" || entry.amount !== source.gain || entry.date !== source.date) return false;
+   linked.add(entry.exchangeId);
+   return true;
+ });
+});
 export type Book=z.infer<typeof bookSchema>;
 export type Exchange=Book["exchanges"][number];
 export type Debt=Book["debts"][number];
+export type Receivable=Book["receivables"][number];
+export type AccountSide="debts"|"receivables";
 export type Deposit = Book["savings"][number];
 export const savingsGoalCents = 100 * 100;
-export const fresh=():Book=>({exchanges:[],debts:[],savings:[]});
+export const fresh=():Book=>({exchanges:[],debts:[],receivables:[],savings:[]});
 export const outstanding=(d:Debt)=>d.amount-d.payments.reduce((s,p)=>s+p.amount,0);
 export const fmt=(c:number)=>new Intl.NumberFormat("es-VE",{minimumFractionDigits:2,maximumFractionDigits:2}).format(c/100);
 export const dayName=(s:string,opts:Intl.DateTimeFormatOptions={day:"numeric",month:"short"})=>new Intl.DateTimeFormat("es-VE",opts).format(new Date(s+"T12:00:00"));
@@ -32,4 +52,20 @@ export function weekData(book:Book,start:string){
  const end=shift(start,7),rows=book.exchanges.filter(r=>r.date>=start&&r.date<end).reverse().sort((a,b)=>b.date.localeCompare(a.date));
  const daily=Array.from({length:7},(_,i)=>rows.filter(r=>r.date===shift(start,i)).reduce((t,r)=>t+(r.gain??0),0));
  return {rows,daily,total:daily.reduce((s,n)=>s+n,0),cash:rows.reduce((s,r)=>s+r.cash,0),pending:rows.filter(r=>r.gain===null).length};
+}
+export function replaceItem<T extends {id:string}>(list:T[], item:T) {
+ return list.some(row=>row.id===item.id) ? list.map(row=>row.id===item.id ? item : row) : [...list,item];
+}
+export function bookWithExchange(book:Book, item:Exchange, debtor:string): Book {
+ const exchanges = replaceItem(book.exchanges,item);
+ const linked = book.receivables.find(row => row.exchangeId === item.id);
+ if (!linked && !debtor) return {...book,exchanges};
+ if (item.gain === null || item.gain <= 0) throw Error("Indica la ganancia acordada para crear la cuenta por cobrar.");
+ if (linked && (item.gain < linked.amount - outstanding(linked) || linked.payments.some(p=>p.date<item.date))) {
+   throw Error("El cambio debe cubrir lo ya cobrado y tener una fecha anterior o igual al primer cobro.");
+ }
+ const entry:Receivable = {id:linked?.id ?? crypto.randomUUID(), exchangeId:item.id,
+   person:linked?.person ?? debtor.trim(), date:item.date, amount:item.gain, currency:"USD",
+   note:linked?.note ?? "", payments:linked?.payments ?? []};
+ return {...book,exchanges,receivables:replaceItem(book.receivables,entry)};
 }

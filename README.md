@@ -1,6 +1,6 @@
 # Cambios Daniel para iPhone
 
-Registra cambios entre USDT y efectivo. Consulta tu ganancia de lunes a domingo, anota deudas y registra abonos. En **Ahorros**, anota cuánto apartas para tu primer fondo de 100 USD. Los datos se guardan en el dispositivo. Cada teléfono o computadora tiene su propia libreta.
+Registra cambios entre USDT y efectivo. Consulta tu ganancia de lunes a domingo, anota tus deudas en **Yo debo** y las cuentas por cobrar en **Me deben**. Puedes registrar cobros parciales y consultar su historial. En un cambio, marca **Me pagan después** para llevar la comisión a Me deben. En **Ahorros**, anota cuánto apartas para tu primer fondo de 100 USD. Los datos se guardan en el dispositivo. Cada teléfono o computadora tiene su propia libreta.
 
 ## Publicar en GitHub
 

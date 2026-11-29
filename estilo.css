@@ -270,3 +270,12 @@ main { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
 .privacy-curtain::after { content:"Cambios Daniel"; position:fixed; inset:0; z-index:10000; display:grid; place-items:center; background:#0b0e0c; color:var(--lime); font-size:22px; font-weight:700; }
 @media (max-width:640px) { .pin-action { order:1; padding:7px 9px; }.navwrap{column-gap:8px;} }
 @media (min-width:641px) and (max-width:790px) { .backup span { display:none; } }
+
+.account-switch { display:inline-flex; flex-wrap:wrap; gap:4px; padding:4px; margin:0 0 16px; background:#151a17; border:1px solid var(--line); border-radius:12px; }
+.account-switch button { display:flex; align-items:center; justify-content:center; gap:8px; padding:0 16px; min-height:40px; border-radius:8px; color:var(--soft); font-weight:650; }
+.account-switch button[aria-pressed="true"] { color:var(--lime); background:#25351d; }
+.collection-status { color:#cad9c5; font-size:13px; padding:8px 0 0; }
+.debtline .operation { min-width:0; overflow-wrap:anywhere; }
+.pay-later { display:flex; align-items:center; gap:8px; min-height:44px; font-size:14px; font-weight:600; }
+.pay-later input { width:18px; height:18px; }
+@media(max-width:640px){ .account-switch {display:flex;} .account-switch button {flex:1;} }
