@@ -1,8 +1,8 @@
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {Bell,CalendarDays,NotebookPen,Plus,Pencil} from "lucide-react";
 import {curr,dateKey,dayName,type Book} from "../lib/ledger";
 import {agendaItems,type Bill,type Note,type DueItem} from "../lib/agenda";
-import {enable,disable,enabled,possible,testPush} from "../lib/notifications";
+import {enable,disable,enabled,possible,prepare,testPush} from "../lib/notifications";
 export function BillForm({item,save,remove,busy}:{item?:Bill;save:(b:Bill)=>void;remove:()=>void;busy:boolean}){
  const locked=!!item?.paid.length;
  const [title,T]=useState(item?.title??""),[first,D]=useState(item?.firstDue??dateKey(new Date())),[time,H]=useState(item?.time??"09:00"),[lead,L]=useState<0|1>(item?.lead??1),[amount,A]=useState(item?.amount?String(item.amount/100):""),[currency,C]=useState<Bill["currency"]>(item?.currency??"USD");
@@ -27,12 +27,23 @@ export function NoteForm({item,save,remove,busy}:{item?:Note;save:(n:Note)=>void
 }
 export function Agenda({book,revision,editNote,editBill,act,busy,syncError}:{book:Book;revision:number;editNote:(v?:Note)=>void;editBill:(v:Bill)=>void;act:(r:DueItem)=>void;busy:boolean;syncError:string}){
  const [query,Q]=useState(""),[sending,S]=useState(false),[status,U]=useState(""),[on,O]=useState(enabled);
+ const [registration,R]=useState<ServiceWorkerRegistration|null>(null),[preparing,P]=useState(true);
+ useEffect(()=>{
+   let active=true;
+   if(possible())prepare().then(r=>{if(active)R(r);}).catch(e=>{if(active)U(e.message);}).finally(()=>{if(active)P(false);});
+   else P(false);
+   const refresh=()=>O(enabled());
+   window.addEventListener("avisos-configurados",refresh);
+   return ()=>{active=false;window.removeEventListener("avisos-configurados",refresh);};
+ },[]);
  const rows=agendaItems(book),today=dateKey(new Date()),q=query.trim().toLocaleLowerCase("es");
  const notes=book.notes.filter(n=>(n.title+" "+n.body).toLocaleLowerCase("es").includes(q)).slice().reverse();
  async function action(which:"test"|"on"|"off"){
    S(true);U("");try{
      if(which==="test"){await testPush();U("Prueba solicitada. Sal a la pantalla de inicio y espera unos segundos.");}
-     else if(which==="on"){await enable(book,revision);O(true);U("Avisos activados en este dispositivo.");}
+     else if(which==="on"){
+       if(!registration){R(await prepare());U("Ya está listo. Toca Activar avisos.");return;}
+       await enable(registration,book,revision);O(true);U("Avisos activados en este dispositivo.");}
      else{await disable();O(false);U("Avisos desactivados en este dispositivo.");}
    }catch(e){U(e instanceof Error?e.message:"Revisa la conexión y vuelve a intentar.");}finally{S(false);}
  }
@@ -46,6 +57,6 @@ export function Agenda({book,revision,editNote,editBill,act,busy,syncError}:{boo
  {notes.length?notes.map(n=><button key={n.id} className="agenda-note" onClick={()=>editNote(n)}><span><b>{n.title}</b><small>{n.body}</small></span><Pencil size={16}/></button>):<p className="agenda-empty">{q?"No hay notas que coincidan.":"Aquí puedes guardar correos, direcciones o apuntes personales."}</p>}</section>
  <section className="panel agenda-panel"><div className="sectionhead"><h2><Bell size={19}/> Avisos en mi teléfono</h2></div>
  <div className="agenda-notify"><p>En la pantalla bloqueada solo verás «Tienes un pendiente en Cambios Daniel».</p>
- {possible()?<div className="agenda-actions">{on&&<button className="primary" disabled={sending} onClick={()=>action("test")}>Probar aviso</button>}<button className="ghost" disabled={sending} onClick={()=>action(on?"off":"on")}>{sending?"Un momento…":on?"Desactivar avisos":"Activar avisos"}</button></div>:<p>En iPhone, abre la app desde su icono en la pantalla de inicio para activar los avisos.</p>}
+ {possible()?<div className="agenda-actions">{on&&<button className="primary" disabled={sending} onClick={()=>action("test")}>Probar aviso</button>}<button className="ghost" disabled={sending||(!on&&preparing)} onClick={()=>action(on?"off":"on")}>{(!on&&preparing)?"Preparando avisos…":sending?"Un momento…":on?"Desactivar avisos":"Activar avisos"}</button></div>:<p>En iPhone, abre la app desde su icono en la pantalla de inicio para activar los avisos.</p>}
  {(status||syncError)&&<p role="status">{status||syncError}</p>}</div></section></>;
 }
