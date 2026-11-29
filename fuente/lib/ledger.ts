@@ -6,7 +6,13 @@ const text=z.string().trim().max(200);
 export const curr=["USD","USDT","COP","VES"] as const;
 const exchange=z.object({id,date,direction:z.enum(["USDT","Efectivo"]),cash:money.positive(),usdt:money.positive(),rate:z.number().finite().min(0).max(100),personal:z.number().finite().min(0).max(100).nullable(),gain:money.nullable(),note:text});
 const payment=z.object({id,date,amount:money.positive()});
-const account = z.object({id, date, person:text.min(1), currency:z.enum(curr), amount:money.positive(), note:text, payments:z.array(payment).max(15000)});
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const alertTiming = z.object({due:date, lead:z.union([z.literal(0),z.literal(1)]), time:clock});
+const personalNote = z.object({id,title:text.min(1),body:z.string().trim().min(1).max(5000)});
+const monthlyBill = z.object({id,title:text.min(1),firstDue:date,time:clock,lead:z.union([z.literal(0),z.literal(1)]),
+ amount:money.positive().nullable(),currency:z.enum(curr),paid:z.array(z.object({due:date,on:date})).max(2400)})
+ .refine(b=>new Set(b.paid.map(p=>p.due)).size===b.paid.length);
+const account = z.object({id, date, person:text.min(1), reminder:alertTiming.optional(), currency:z.enum(curr), amount:money.positive(), note:text, payments:z.array(payment).max(15000)});
 function validPayments(entry: z.infer<typeof account>) {
  return entry.payments.every(p => p.date >= entry.date)
    && entry.payments.reduce((sum,p) => sum + p.amount,0) <= entry.amount
@@ -16,11 +22,12 @@ const debt = account.refine(validPayments);
 const receivable = account.extend({exchangeId:id.optional()}).refine(validPayments);
 const deposit = z.object({id, date, amount: money.positive(), note: text});
 export const bookSchema = z.object({
+ notes:z.array(personalNote).max(5000).default(()=>[]), bills:z.array(monthlyBill).max(1000).default(()=>[]),
  exchanges: z.array(exchange).max(25000),
  debts: z.array(debt).max(15000),
  receivables: z.array(receivable).max(15000).default(() => []),
  savings: z.array(deposit).max(15000).default(() => []),
-}).refine(book => [book.exchanges, book.debts, book.receivables, book.savings].every(
+}).refine(book => [book.exchanges, book.debts, book.receivables, book.savings,book.notes,book.bills].every(
  entries => new Set(entries.map(entry => entry.id)).size === entries.length
  )).refine(book => {
  const exchanges = new Map(book.exchanges.map(entry => [entry.id,entry]));
@@ -40,7 +47,7 @@ export type Receivable=Book["receivables"][number];
 export type AccountSide="debts"|"receivables";
 export type Deposit = Book["savings"][number];
 export const savingsGoalCents = 100 * 100;
-export const fresh=():Book=>({exchanges:[],debts:[],receivables:[],savings:[]});
+export const fresh=():Book=>({exchanges:[],debts:[],receivables:[],savings:[],notes:[],bills:[]});
 export const outstanding=(d:Debt)=>d.amount-d.payments.reduce((s,p)=>s+p.amount,0);
 export const fmt=(c:number)=>new Intl.NumberFormat("es-VE",{minimumFractionDigits:2,maximumFractionDigits:2}).format(c/100);
 export const dayName=(s:string,opts:Intl.DateTimeFormatOptions={day:"numeric",month:"short"})=>new Intl.DateTimeFormat("es-VE",opts).format(new Date(s+"T12:00:00"));
@@ -64,7 +71,7 @@ export function bookWithExchange(book:Book, item:Exchange, debtor:string): Book 
  if (linked && (item.gain < linked.amount - outstanding(linked) || linked.payments.some(p=>p.date<item.date))) {
    throw Error("El cambio debe cubrir lo ya cobrado y tener una fecha anterior o igual al primer cobro.");
  }
- const entry:Receivable = {id:linked?.id ?? crypto.randomUUID(), exchangeId:item.id,
+ const entry:Receivable = {...linked,id:linked?.id ?? crypto.randomUUID(), exchangeId:item.id,
    person:linked?.person ?? debtor.trim(), date:item.date, amount:item.gain, currency:"USD",
    note:linked?.note ?? "", payments:linked?.payments ?? []};
  return {...book,exchanges,receivables:replaceItem(book.receivables,entry)};

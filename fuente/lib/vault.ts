@@ -7,7 +7,8 @@ export type Session = {key: CryptoKey; info: KeyInfo};
 export type Vault = KeyInfo & {payload: Packet};
 const sealedFormat = "mi-libreta/cifrada/1";
 const newSealedFormat = "mi-libreta/cifrada/2";
-export const isSealedFormat = (format:unknown) => format === sealedFormat || format === newSealedFormat;
+const agendaFormat = "mi-libreta/cifrada/3";
+export const isSealedFormat = (format:unknown) => format === sealedFormat || format === newSealedFormat || format === agendaFormat;
 const encoder = new TextEncoder();
 
 function encode(bytes: Uint8Array) {
@@ -92,9 +93,10 @@ export async function decryptBook(key: CryptoKey, payload: Packet) {
   finally { bytes.fill(0); }
 }
 export async function makeBackup(book: Book, session: Session|null) {
+  const agenda = book.notes.length || book.bills.length || [...book.debts,...book.receivables].some(a=>a.reminder);
   const hasReceivables = book.receivables.length > 0;
-  if (!session) return {format:hasReceivables ? "mi-libreta/3" : "mi-libreta/2",book};
-  return {format:hasReceivables ? newSealedFormat : sealedFormat, recovery:session.info.recovery, payload:await encryptBook(session.key,book)};
+  if (!session) return {format:agenda ? "mi-libreta/4" : hasReceivables ? "mi-libreta/3" : "mi-libreta/2",book};
+  return {format:agenda ? agendaFormat : hasReceivables ? newSealedFormat : sealedFormat, recovery:session.info.recovery, payload:await encryptBook(session.key,book)};
 }
 type ProtectedBackup = {format: string; recovery: WrappedKey; payload: Packet};
 export function isProtectedBackup(value: any): value is ProtectedBackup {

@@ -5,13 +5,18 @@ import {bookSchema,bookWithExchange,replaceItem,dateKey,dayName,fmt,fresh,monday
 import {Dialog,ExchangeForm,DebtForm,PaymentForm,DepositForm} from "./forms";
 import {Savings} from "./savings";
 import {Accounts, AccountSwitch} from "./accounts";
+import {Agenda,BillForm,NoteForm} from "./agenda";
+import {billDue,type Note,type Bill,type DueItem} from "../lib/agenda";
+import {enabled as noticesOn,sync as syncNotices} from "../lib/notifications";
 const sections = {
+
  exchanges: {label: "Cambios", icon: ArrowLeftRight, title: "Mis cambios", detail: "Cambios de efectivo y USDT, de lunes a domingo.", action: "Nuevo cambio", form: "exchange"},
  debts: {label: "Deudas", icon: Wallet, title: "Mis deudas", detail: "Lleva tus cuentas por pagar y por cobrar.", action: "Nueva deuda", form: "debt"},
  savings: {label: "Ahorros", icon: PiggyBank, title: "Mis ahorros", detail: "Tu fondo para empezar a cambiar con tu propia plata.", action: "Anotar ahorro", form: "deposit"},
+ agenda: {label:"Agenda",icon:CalendarDays,title:"Mi agenda",detail:"Tus pagos mensuales, cobros y notas personales.",action:"Nuevo pago",form:"bill"},
 } as const;
 type Section = keyof typeof sections;
-type Modal={type:"exchange",item?:Exchange}|{type:"debt",item?:Receivable}|{type:"payment",item:Receivable}|{type:"deposit",item?:Deposit}|{type:"backup"}|{type:"group"}|null;
+type Modal={type:"exchange",item?:Exchange}|{type:"debt",item?:Receivable}|{type:"payment",item:Receivable}|{type:"deposit",item?:Deposit}|{type:"backup"}|{type:"group"}|{type:"note",item?:Note}|{type:"bill",item?:Bill}|null;
 import {ChangedBook,readBook,writeBook} from "../lib/storage";
 import {Backup} from "./backup";
 import type {Session} from "../lib/vault";
@@ -30,8 +35,20 @@ export default function Home({session,onSecurity,onCheckLock,pickBackup,pendingF
  session:Session|null; onSecurity:()=>void; onCheckLock:()=>void; pickBackup:()=>void; pendingFile:File|null; clearFile:()=>void;
 }){
  const [book,setBook]=useState<Book>(fresh),[rev,setRev]=useState(0),[ready,setReady]=useState(false),[offline,setOffline]=useState(false),[err,setErr]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
- const [view,V]=useState<Section>("exchanges"),[selected,setWeek]=useState(()=>monday(dateKey(new Date()))),[modal,M]=useState<Modal>(null),[side,setSide]=useState<AccountSide>("debts");
+ const [view,V]=useState<Section>(()=>location.hash==="#agenda"?"agenda":"exchanges"),[selected,setWeek]=useState(()=>monday(dateKey(new Date()))),[modal,M]=useState<Modal>(null),[side,setSide]=useState<AccountSide>("debts");
+ const [syncError,setSyncError]=useState("");
  const saving=useRef(false);
+ useEffect(()=>{
+   const hash=()=>{if(location.hash==="#agenda")V("agenda");};
+   window.addEventListener("hashchange",hash);return ()=>window.removeEventListener("hashchange",hash);
+ },[]);
+ useEffect(()=>{
+   if(!ready)return;
+   let active=true;
+   const sync=()=>{if(noticesOn())void syncNotices(book,rev).then(()=>{if(active)setSyncError("");}).catch(()=>{if(active)setSyncError("Avisos pendientes de sincronizar. Abre la app con internet para actualizar los horarios.");});};
+   sync();window.addEventListener("online",sync);
+   return ()=>{active=false;window.removeEventListener("online",sync);};
+ },[ready,rev,book]);
  useEffect(()=>{if(pendingFile)M({type:"backup"});},[pendingFile]);
  async function refresh(){
   try {
@@ -63,6 +80,17 @@ export default function Home({session,onSecurity,onCheckLock,pickBackup,pendingF
   }finally{setBusy(false);saving.current=false}
  }
  function open(m:Modal){setErr("");clearFile();M(m)}
+ function actOnDue(row:DueItem){
+   if(row.group==="bills"){
+     const bill=book.bills.find(b=>b.id===row.id);
+     if(!bill||billDue(bill)!==row.due)return;
+     if(confirm("¿Marcar como pagada la cuota de "+bill.title+" del "+dayName(row.due)+"?"))
+       void save({...book,bills:replaceItem(book.bills,{...bill,paid:[...bill.paid,{due:row.due,on:dateKey(new Date())}]})});
+   }else{
+     const item=book[row.group].find(a=>a.id===row.id);
+     if(item){setSide(row.group);open({type:"payment",item});}
+   }
+ }
  const week=weekData(book,selected);
  const incoming=side==="receivables";
  const people=Array.from(new Set(book.receivables.map(entry=>entry.person)));
@@ -85,7 +113,7 @@ export default function Home({session,onSecurity,onCheckLock,pickBackup,pendingF
    <button className="primary" disabled={!ready} onClick={() => open({type: section.form})}><Plus size={18}/>{view==="debts"&&incoming?"Anotar cuenta":section.action}</button>
  </div>
  {err&&!modal&&<div role="alert" className="alert">{err} <button onClick={refresh}>Volver a cargar</button></div>}
- {!ready?<div className="panel empty"><p role="status">{err?"Almacenamiento no disponible":"Abriendo tu libreta…"}</p></div>: view === "savings" ? <Savings deposits={book.savings} onEdit={item => open({type: "deposit", item})}/> : view === "exchanges" ? <><div className="period"><div className="period-label"><CalendarDays size={16}/><strong>{weekText}</strong></div><div className="weeknav"><button className="icon" aria-label="Semana anterior" onClick={()=>setWeek(shift(selected,-7))}><ChevronLeft size={16}/></button><label className="date-picker" title="Elegir otra semana"><CalendarDays size={16}/><input aria-label="Fecha de la semana" type="date" value={selected} onChange={e=>{if(e.target.value)setWeek(monday(e.target.value))}}/></label><button className="icon" aria-label="Semana siguiente" onClick={()=>setWeek(shift(selected,7))}><ChevronRight size={16}/></button><button className="today" onClick={()=>setWeek(monday(dateKey(new Date())))}>Esta semana</button></div></div>
+ {!ready?<div className="panel empty"><p role="status">{err?"Almacenamiento no disponible":"Abriendo tu libreta…"}</p></div>: view === "agenda" ? <Agenda book={book} revision={rev} syncError={syncError} busy={busy} editNote={item=>open({type:"note",item})} editBill={item=>open({type:"bill",item})} act={actOnDue}/> : view === "savings" ? <Savings deposits={book.savings} onEdit={item => open({type: "deposit", item})}/> : view === "exchanges" ? <><div className="period"><div className="period-label"><CalendarDays size={16}/><strong>{weekText}</strong></div><div className="weeknav"><button className="icon" aria-label="Semana anterior" onClick={()=>setWeek(shift(selected,-7))}><ChevronLeft size={16}/></button><label className="date-picker" title="Elegir otra semana"><CalendarDays size={16}/><input aria-label="Fecha de la semana" type="date" value={selected} onChange={e=>{if(e.target.value)setWeek(monday(e.target.value))}}/></label><button className="icon" aria-label="Semana siguiente" onClick={()=>setWeek(shift(selected,7))}><ChevronRight size={16}/></button><button className="today" onClick={()=>setWeek(monday(dateKey(new Date())))}>Esta semana</button></div></div>
  <section className="metrics"><div className="hero"><div className="hero-info"><span className="hero-label"><span className="glow"/>Ganancia semanal</span><strong>{fmt(week.total)} <small>USD</small></strong><span className="hero-bottom">{week.pending?week.pending+" con ganancia pendiente":"Ganancia por los cambios registrados"}</span></div><div className="chart" aria-label="Ganancias diarias de lunes a domingo">{week.daily.map((n,i)=><div key={i} title={dayName(shift(selected,i),{weekday:"long"})+" · "+fmt(n)+" USD"}><div className="barspace"><i style={{height:(n===0?2:Math.max(5,n/Math.max(1,...week.daily)*74))+"px"}}/></div><small>{["L","M","M","J","V","S","D"][i]}</small></div>)}</div></div>
  <div className="metric"><span className="metricicon"><Banknote size={19}/></span><div><span>Efectivo cambiado</span><strong>{fmt(week.cash)} <small>USD</small></strong></div></div>
  <div className="metric"><span className="metricicon blue"><ArrowLeftRight size={19}/></span><div><span>Cambios registrados</span><strong>{week.rows.length}</strong></div></div></section>
@@ -97,7 +125,9 @@ export default function Home({session,onSecurity,onCheckLock,pickBackup,pendingF
  </>}
 
  <footer><LockKeyhole size={13}/> Guardado en este dispositivo{offline?" · Disponible sin internet":""}</footer></main>
- {modal&&<Dialog title={modal.type==="exchange"?(modal.item?"Editar cambio":"Nuevo cambio"):modal.type==="debt"?(incoming?(modal.item?"Editar cuenta":"Anotar cuenta"):(modal.item?"Editar deuda":"Nueva deuda")):modal.type==="deposit"?(modal.item?"Editar ahorro":"Anotar ahorro"):modal.type==="payment"?(incoming?"Registrar cobro":"Registrar abono"):modal.type==="group"?"Repartir pago conjunto":"Copia de seguridad"} onClose={()=>{if(!busy){M(null);clearFile();}}}>{err&&<p role="alert" className="alert">{err}</p>}
+ {modal&&<Dialog title={modal.type==="note"?(modal.item?"Editar nota":"Nueva nota"):modal.type==="bill"?(modal.item?"Editar pago mensual":"Nuevo pago mensual"):modal.type==="exchange"?(modal.item?"Editar cambio":"Nuevo cambio"):modal.type==="debt"?(incoming?(modal.item?"Editar cuenta":"Anotar cuenta"):(modal.item?"Editar deuda":"Nueva deuda")):modal.type==="deposit"?(modal.item?"Editar ahorro":"Anotar ahorro"):modal.type==="payment"?(incoming?"Registrar cobro":"Registrar abono"):modal.type==="group"?"Repartir pago conjunto":"Copia de seguridad"} onClose={()=>{if(!busy){M(null);clearFile();}}}>{err&&<p role="alert" className="alert">{err}</p>}
+ {modal.type==="note"&&<NoteForm item={modal.item} busy={busy} save={item=>save({...book,notes:replaceItem(book.notes,item)})} remove={()=>save({...book,notes:book.notes.filter(n=>n.id!==modal.item?.id)})}/>}
+ {modal.type==="bill"&&<BillForm item={modal.item} busy={busy} save={item=>save({...book,bills:replaceItem(book.bills,item)})} remove={()=>save({...book,bills:book.bills.filter(b=>b.id!==modal.item?.id)})}/>}
  {modal.type==="exchange"&&<ExchangeForm item={modal.item} busy={busy} linked={modal.item && book.receivables.find(row=>row.exchangeId===modal.item?.id)} people={people} save={saveExchange}/>}
  {modal.type==="debt"&&<DebtForm item={modal.item} busy={busy} side={side} save={saveAccount}/>}
  {modal.type==="payment"&&<PaymentForm debt={modal.item} busy={busy} side={side} save={saveAccount}/>}

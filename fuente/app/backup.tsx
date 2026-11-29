@@ -29,9 +29,10 @@ export function Backup({book, session, file, pick, busy, save}: {
         if(!isProtectedBackup(data))throw Error();
         setProtectedCopy(data);return;
       }
-      if(!["mi-libreta/1","mi-libreta/2","mi-libreta/3"].includes(data?.format)) throw Error();
+      if(!["mi-libreta/1","mi-libreta/2","mi-libreta/3","mi-libreta/4"].includes(data?.format)) throw Error();
       if(data.format!=="mi-libreta/1" && !Array.isArray(data.book?.savings)) throw Error();
-      if(data.format==="mi-libreta/3" && !Array.isArray(data.book?.receivables)) throw Error();
+      if(data.format==="mi-libreta/4" && (!Array.isArray(data.book?.bills)||!Array.isArray(data.book?.notes)))throw Error();
+      if(["mi-libreta/3","mi-libreta/4"].includes(data.format) && !Array.isArray(data.book?.receivables)) throw Error();
       setRestore(bookSchema.parse(data.book));
     })().catch(()=>{if(alive)setMessage("Elige una copia JSON válida de Cambios Daniel.");});
     return ()=>{alive=false;};
@@ -55,7 +56,7 @@ export function Backup({book, session, file, pick, busy, save}: {
         autoComplete="off" spellCheck={false} value={code} onChange={e=>setCode(e.target.value)}/></label>
       <button className="ghost wide" disabled={decrypting}>{decrypting?"Abriendo…":"Abrir copia cifrada"}</button>
     </form>}
-    {restore&&<div className="restore"><p>Esta copia tiene {restore.exchanges.length} cambios, {restore.debts.length} cuentas por pagar, {restore.receivables.length} cuentas por cobrar y {restore.savings.length} aportes de ahorro.
+    {restore&&<div className="restore"><p>Esta copia tiene {restore.exchanges.length} cambios, {restore.debts.length} cuentas por pagar, {restore.receivables.length} cuentas por cobrar, {restore.savings.length} aportes de ahorro, {restore.bills.length} pagos mensuales y {restore.notes.length} notas.
       Al restaurarla, reemplazará los datos actuales. {session ? "Se guardará con el PIN de este dispositivo." : "Esta libreta tiene el PIN desactivado."}</p>
       <button disabled={busy} className="ghost" onClick={()=>save(restore)}>Confirmar restauración</button></div>}
   </>;

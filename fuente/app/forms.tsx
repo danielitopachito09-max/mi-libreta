@@ -39,15 +39,18 @@ export function ExchangeForm({item,save,busy,linked,people}:{item?:Exchange,save
  <button className="primary wide" disabled={busy || (later && (!debtor.trim() || gain===null || gain<=0))}><Check size={17}/>{busy?"Guardando…":"Guardar cambio"}</button></form>;
 }
 export function DebtForm({item,save,busy,side}:{item?:Receivable,save:(d:Receivable)=>Promise<void>,busy:boolean,side:AccountSide}){
- const [person,setPerson]=useState(item?.person??""),[date,setDate]=useState(item?.date??today),[amount,setAmount]=useState(item?plain(item.amount):""),[currency,setCurrency]=useState<Debt["currency"]>(item?.currency??"USD"),[note,setNote]=useState(item?.note??"");
+ const [person,setPerson]=useState(item?.person??""),[date,setDate]=useState(item?.date??today),[amount,setAmount]=useState(item?plain(item.amount):""),[currency,setCurrency]=useState<Receivable["currency"]>(item?.currency??"USD"),[note,setNote]=useState(item?.note??"");
  const incoming=side==="receivables";
+ const [due,setDue]=useState(item?.reminder?.due??""),[lead,setLead]=useState<0|1>(item?.reminder?.lead??(incoming?0:1)),[time,setTime]=useState(item?.reminder?.time??"09:00");
  const linked=!!item?.exchangeId;
  const paid=item?item.amount-outstanding(item):0;
- return <form onSubmit={async e=>{e.preventDefault();await save({...item,id:item?.id??crypto.randomUUID(),date,person:person.trim(),currency,amount:c(amount),note,payments:item?.payments??[]})}}>
+ return <form onSubmit={async e=>{e.preventDefault();await save({...item,id:item?.id??crypto.randomUUID(),date,person:person.trim(),currency,amount:c(amount),note,reminder:due?{due,lead,time}:undefined,payments:item?.payments??[]})}}>
  <Field label={incoming?"¿Quién te debe?":"¿A quién le debes?"}><input autoFocus required maxLength={200} value={person} onChange={e=>setPerson(e.target.value)} placeholder="Nombre de la persona"/></Field>
- <div className="form-grid"><Field label="Monto original"><input disabled={linked} inputMode="decimal" type="number" step=".01" min={Math.max(1,paid)/100} required value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0,00"/></Field><Field label="Moneda"><select value={currency} disabled={linked || paid>0} onChange={e=>setCurrency(e.target.value as Debt["currency"])}>{curr.map(x=><option key={x}>{x}</option>)}</select></Field></div>
+ <div className="form-grid"><Field label="Monto original"><input disabled={linked} inputMode="decimal" type="number" step=".01" min={Math.max(1,paid)/100} required value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0,00"/></Field><Field label="Moneda"><select value={currency} disabled={linked || paid>0} onChange={e=>setCurrency(e.target.value as Receivable["currency"])}>{curr.map(x=><option key={x}>{x}</option>)}</select></Field></div>
  <Field label={incoming?"Fecha de la cuenta":"Fecha de la deuda"}><input disabled={linked} required type="date" max={item?.payments.length?item.payments.map(p=>p.date).sort()[0]:undefined} value={date} onChange={e=>setDate(e.target.value)}/></Field>
  <Field label="Motivo (opcional)"><input value={note} maxLength={200} onChange={e=>setNote(e.target.value)} placeholder={incoming?"Por ejemplo, comisión de dos cambios":"¿Por qué le debes?"}/></Field>
+ <Field label="Fecha de vencimiento (opcional)"><input type="date" value={due} onChange={e=>setDue(e.target.value)}/></Field>
+ {due&&<div className="form-grid"><Field label="Avisarme"><select value={lead} onChange={e=>setLead(Number(e.target.value) as 0|1)}><option value="1">El día anterior</option><option value="0">El mismo día</option></select></Field><Field label="Hora del aviso"><input required type="time" value={time} onChange={e=>setTime(e.target.value)}/></Field></div>}
  {linked && <p className="help">El monto y la fecha se actualizan al editar el cambio vinculado.</p>}
  <button className="primary wide" disabled={busy||!person.trim()}><Check size={17}/>{busy?"Guardando…":incoming?"Guardar cuenta":"Guardar deuda"}</button></form>
 }

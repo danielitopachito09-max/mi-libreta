@@ -42,6 +42,7 @@ export function Accounts({side, entries, edit, pay, create}:{
                <span className="pill">{incoming?"Cobrada":"Pagada"}</span>}
              <button className="icon" aria-label={"Editar cuenta de "+entry.person} onClick={()=>edit(entry)}><Pencil size={15}/></button>
            </div></div>
+         {balance>0 && entry.reminder && <p className="collection-status">Vence el {dayName(entry.reminder.due)} · Aviso {entry.reminder.lead?"el día anterior":"el mismo día"} a las {entry.reminder.time}</p>}
          {incoming && paid>0 && <p className="collection-status">Cobraste {fmt(paid)} {entry.currency} · Falta {fmt(balance)} {entry.currency}</p>}
          <button className="textlink" aria-expanded={expanded===entry.id} onClick={()=>setExpanded(expanded===entry.id?"":entry.id)}>
            {incoming?"Detalle y cobros":"Detalle y abonos"} ({entry.payments.length}) <ChevronDown size={14}/></button>

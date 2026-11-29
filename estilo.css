@@ -279,3 +279,17 @@ main { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
 .pay-later { display:flex; align-items:center; gap:8px; min-height:44px; font-size:14px; font-weight:600; }
 .pay-later input { width:18px; height:18px; }
 @media(max-width:640px){ .account-switch {display:flex;} .account-switch button {flex:1;} }
+
+.agenda-panel h2{display:flex;align-items:center;gap:8px}
+.agenda-panel h2 svg,.agenda-note svg{flex:none;color:var(--accent,#a4ee70)}
+.agenda-empty,.agenda-notify{padding:16px 22px;color:var(--soft)}
+.agenda-notify p:first-child{margin-top:0}
+.agenda-row,.agenda-note{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 22px;border-bottom:1px solid var(--line)}
+.agenda-row>div:first-child,.agenda-note span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.agenda-row small,.agenda-note small,.agenda-row span{color:var(--soft)}
+.agenda-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.agenda-note{width:100%;text-align:left}
+.agenda-note small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agenda-search{margin:14px 22px}
+.field textarea{width:100%;padding:12px;color:var(--ink);background:#111813;border:1px solid var(--line);border-radius:9px;font:inherit;resize:vertical}
+@media(max-width:640px){nav button{padding-inline:4px;gap:4px;font-size:13px}.agenda-row,.agenda-note,.agenda-notify,.agenda-empty{padding:14px}.agenda-actions .ghost{padding-inline:8px}.agenda-panel h2{font-size:16px}}

@@ -1,0 +1,16 @@
+name: Revisar avisos de agenda
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/agenda.yml'
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+permissions: {}
+jobs:
+  avisos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Procesar los avisos que han vencido
+        run: curl --fail --silent --show-error --max-time 45 --retry 1 --request POST 'https://avisos-cambios-daniel.jocundsquirrel6.chatgpt.site/tick'
