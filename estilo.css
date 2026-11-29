@@ -256,3 +256,17 @@ main { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
   nav button { padding-inline: 6px; }
   .deposit-list li { gap: 7px; }
 }
+
+.pin-action { display:inline-flex; align-items:center; gap:6px; margin-left:auto; min-height:40px; padding:8px 12px; border:1px solid #486143; border-radius:8px; color:var(--lime); font-size:13px; font-weight:650; white-space:nowrap; }
+.navwrap { column-gap:clamp(10px,2.2vw,36px); }
+.navwrap .backup { margin-left:0; }
+.lock-page { display:grid; min-height:90vh; align-content:center; justify-items:center; padding:20px; }
+.lock-panel { width:min(100%,400px); background:#151a17; border:1px solid var(--line); border-radius:16px; padding:clamp(20px,5vw,32px); }
+.lock-panel h1 { font-size:clamp(27px,6vw,36px); margin:22px 0 14px; }
+.lock-panel .brand { font-size:19px; }
+.recovery-code { display:block; overflow-wrap:anywhere; padding:12px; margin:12px 0 18px; border-radius:8px; border:1px solid #486143; color:var(--lime); font-size:17px; line-height:1.6; user-select:all; -webkit-user-select:all; }
+.protected-import { margin-top:16px; }
+.privacy-curtain #app { visibility:hidden; }
+.privacy-curtain::after { content:"Cambios Daniel"; position:fixed; inset:0; z-index:10000; display:grid; place-items:center; background:#0b0e0c; color:var(--lime); font-size:22px; font-weight:700; }
+@media (max-width:640px) { .pin-action { order:1; padding:7px 9px; }.navwrap{column-gap:8px;} }
+@media (min-width:641px) and (max-width:790px) { .backup span { display:none; } }

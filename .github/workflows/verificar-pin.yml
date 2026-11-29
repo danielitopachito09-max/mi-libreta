@@ -1,0 +1,38 @@
+name: Comprobar el PIN de Cambios Daniel
+on:
+  push:
+    branches: [verificar-pin-daniel]
+permissions:
+  contents: write
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compilar
+        working-directory: fuente
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          node_modules/.bin/esbuild pruebas/pin.ts --bundle --platform=node --outfile="$RUNNER_TEMP/pin-test.cjs"
+          node "$RUNNER_TEMP/pin-test.cjs"
+      - name: Probar la aplicación con datos ficticios
+        run: |
+          npm install --prefix "$RUNNER_TEMP/daniel-qa" playwright-core@1.56.1 --ignore-scripts --no-audit --no-fund
+          export UI_TEST_MODULE="$RUNNER_TEMP/daniel-qa/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome)"
+          python3 -m http.server 8787 --bind 127.0.0.1 > "$RUNNER_TEMP/daniel-http.log" 2>&1 &
+          node .github/pruebas/pin-ui.cjs
+      - name: Guardar el programa verificado en la rama de prueba
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -- libreta.js
+          git commit -m "Compilar el programa tras superar las pruebas del PIN"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/verificar-pin-daniel

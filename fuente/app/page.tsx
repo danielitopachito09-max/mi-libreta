@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {ArrowLeftRight,ArrowUpRight,ArrowDownLeft,Banknote,Wallet,CalendarDays,ChevronLeft,ChevronRight,ChevronDown,Download,Upload,Plus,Check,LockKeyhole,Pencil,ReceiptText,ArrowRight,PiggyBank} from "lucide-react";
+import {ArrowLeftRight,ArrowUpRight,ArrowDownLeft,Banknote,Wallet,CalendarDays,ChevronLeft,ChevronRight,ChevronDown,Download,Plus,Check,LockKeyhole,Pencil,ReceiptText,ArrowRight,PiggyBank} from "lucide-react";
 import {bookSchema,curr,dateKey,dayName,fmt,fresh,monday,outstanding,shift,weekData,type Book,type Exchange,type Debt,type Deposit} from "../lib/ledger";
 import {Dialog,ExchangeForm,DebtForm,PaymentForm,DepositForm} from "./forms";
 import {Savings} from "./savings";
@@ -12,7 +12,8 @@ const sections = {
 type Section = keyof typeof sections;
 type Modal={type:"exchange",item?:Exchange}|{type:"debt",item?:Debt}|{type:"payment",item:Debt}|{type:"deposit",item?:Deposit}|{type:"backup"}|{type:"group"}|null;
 import {ChangedBook,readBook,writeBook} from "../lib/storage";
-function saveFile(data:Book){const url=URL.createObjectURL(new Blob([JSON.stringify({format:"mi-libreta/2",book:data},null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="Cambios-Daniel-"+dateKey(new Date())+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),800);}
+import {Backup} from "./backup";
+import type {Session} from "../lib/vault";
 function replaceItem<T extends {id:string}>(list:T[],item:T){return list.some(r=>r.id===item.id)?list.map(r=>r.id===item.id?item:r):[...list,item]}
 function GroupPayment({book,onSave,busy}:{book:Book,onSave:(b:Book)=>Promise<void>,busy:boolean}){
  const pending=book.exchanges.filter(e=>e.gain===null); const [ids,setIds]=useState<string[]>([]),[amount,setAmount]=useState("");
@@ -25,15 +26,19 @@ function GroupPayment({book,onSave,busy}:{book:Book,onSave:(b:Book)=>Promise<voi
  {pending.map(r=><label className="choose" key={r.id}><input type="checkbox" checked={ids.includes(r.id)} onChange={e=>setIds(e.target.checked?[...ids,r.id]:ids.filter(i=>i!==r.id))}/><span>{dayName(r.date)} · {fmt(r.cash)} USD</span><b>{shares.some(s=>s.id===r.id)?fmt(shares.find(s=>s.id===r.id)!.value):"—"}</b></label>)}
  <button className="primary wide" disabled={busy||rows.length<2}>Guardar reparto</button></form>
 }
-export default function Home(){
+export default function Home({session,onSecurity,onCheckLock,pickBackup,pendingFile,clearFile}: {
+ session:Session|null; onSecurity:()=>void; onCheckLock:()=>void; pickBackup:()=>void; pendingFile:File|null; clearFile:()=>void;
+}){
  const [book,setBook]=useState<Book>(fresh),[rev,setRev]=useState(0),[ready,setReady]=useState(false),[offline,setOffline]=useState(false),[err,setErr]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
- const [view,V]=useState<Section>("exchanges"),[selected,setWeek]=useState(()=>monday(dateKey(new Date()))),[modal,M]=useState<Modal>(null),[filter,F]=useState("Pendientes"),[expanded,expand]=useState(""),[restore,R]=useState<Book|null>(null);
- const saving=useRef(false),file=useRef<HTMLInputElement>(null);
+ const [view,V]=useState<Section>("exchanges"),[selected,setWeek]=useState(()=>monday(dateKey(new Date()))),[modal,M]=useState<Modal>(null),[filter,F]=useState("Pendientes"),[expanded,expand]=useState("");
+ const saving=useRef(false);
+ useEffect(()=>{if(pendingFile)M({type:"backup"});},[pendingFile]);
  async function refresh(){
   try {
-    const current = await readBook();
+    const current = await readBook(session);
     setBook(current.book);setRev(current.revision);setReady(true);setErr("");
-  } catch {
+  } catch (error) {
+    if(error instanceof ChangedBook){onCheckLock();return;}
     setErr("No se pudo abrir el almacenamiento. Abre la app fuera de la navegación privada y vuelve a intentar.");
   }
  }
@@ -49,15 +54,15 @@ export default function Home(){
   if(saving.current)return;if(!bookSchema.safeParse(next).success){setErr("Revisa los montos, las fechas y los nombres.");return}
   setErr("");saving.current=true;setBusy(true);
   try {
-    const revision = await writeBook(next,rev);
-    setBook(next);setRev(revision);M(null);R(null);setMessage("Guardado en este dispositivo");
+    const revision = await writeBook(next,rev,session);
+    setBook(next);setRev(revision);M(null);clearFile();setMessage("Guardado en este dispositivo");
   } catch (error) {
     if(error instanceof ChangedBook){
-      await refresh();M(null);R(null);setErr("La libreta cambió en otra pestaña. Revisa los datos y vuelve a intentar.");
+      await refresh();M(null);clearFile();setErr("La libreta cambió en otra pestaña. Revisa los datos y vuelve a intentar.");
     } else {setErr("No se pudo guardar en este dispositivo. Comprueba el espacio disponible e inténtalo de nuevo.");}
   }finally{setBusy(false);saving.current=false}
  }
- function open(m:Modal){setErr("");R(null);M(m)}
+ function open(m:Modal){setErr("");clearFile();M(m)}
  const week=weekData(book,selected),debts=book.debts.filter(d=>filter==="Todas"||(filter==="Pendientes"?outstanding(d)>0:outstanding(d)===0)).slice().reverse(),openDebts=book.debts.filter(d=>outstanding(d)>0);
  const debtTotals=curr.map(currency=>({currency,amount:openDebts.filter(d=>d.currency===currency).reduce((s,d)=>s+outstanding(d),0)})).filter(x=>x.amount>0);
  const weekText=dayName(selected)+" – "+dayName(shift(selected,6),{day:"numeric",month:"short",year:"numeric"});
@@ -69,7 +74,7 @@ export default function Home(){
        <Icon size={16} aria-hidden="true"/>{sections[key].label}
      </button>;
    })}
- </nav><button className="backup" aria-label="Copia de seguridad" title="Copia de seguridad" disabled={!ready} onClick={()=>open({type:"backup"})}><Download size={16}/><span>Copia de seguridad</span></button></div></header>
+ </nav><button className="pin-action" disabled={!ready} onClick={onSecurity}><LockKeyhole size={16}/>{session ? "Bloquear" : "Activar PIN"}</button><button className="backup" aria-label="Copia de seguridad" title="Copia de seguridad" disabled={!ready} onClick={()=>open({type:"backup"})}><Download size={16}/><span>Copia de seguridad</span></button></div></header>
  <main><div className="pagehead"><div><h1>{section.title}</h1><p>{section.detail}</p></div>
    <button className="primary" disabled={!ready} onClick={() => open({type: section.form})}><Plus size={18}/>{section.action}</button>
  </div>
@@ -84,13 +89,13 @@ export default function Home(){
  <section className="panel"><div className="sectionhead"><h2>Cuentas por pagar</h2><select className="filter" value={filter} onChange={e=>F(e.target.value)}>{["Pendientes","Pagadas","Todas"].map(x=><option key={x}>{x}</option>)}</select></div>
  {!debts.length?<div className="empty"><span className="empty-icon"><ReceiptText size={26}/></span><h3>{filter==="Pagadas"?"Aún no hay deudas pagadas":"No hay deudas en esta lista"}</h3>{filter!=="Pagadas"&&<button className="ghost" onClick={()=>open({type:"debt"})}>Anotar una deuda <ArrowRight size={15}/></button>}</div>:debts.map(d=>{const bal=outstanding(d);return <article key={d.id} className="debtrow"><div className="debtline"><div className="operation"><span className="op-icon creditor">{d.person.slice(0,1).toUpperCase()}</span><div><b>{d.person}</b><small>{d.note||dayName(d.date)}</small></div></div><div className="debt-actions"><strong>{fmt(bal)} {d.currency}</strong>{bal>0?<button className="ghost" onClick={()=>open({type:"payment",item:d})}>Abonar</button>:<span className="pill">Pagada</span>}<button className="icon" aria-label={"Editar deuda de "+d.person} onClick={()=>open({type:"debt",item:d})}><Pencil size={15}/></button></div></div><button className="textlink" onClick={()=>expand(expanded===d.id?"":d.id)}>Detalle y abonos ({d.payments.length}) <ChevronDown size={14}/></button>{expanded===d.id&&<div className="history"><p>{dayName(d.date)} · Deuda original <b>{fmt(d.amount)} {d.currency}</b></p>{d.payments.map(p=><p key={p.id}>{dayName(p.date)} · Abono <b>{fmt(p.amount)} {d.currency}</b></p>)}</div>}</article>})}</section></>}
  <footer><LockKeyhole size={13}/> Guardado en este dispositivo{offline?" · Disponible sin internet":""}</footer></main>
- {modal&&<Dialog title={modal.type==="exchange"?(modal.item?"Editar cambio":"Nuevo cambio"):modal.type==="debt"?(modal.item?"Editar deuda":"Nueva deuda"):modal.type==="deposit"?(modal.item?"Editar ahorro":"Anotar ahorro"):modal.type==="payment"?"Registrar abono":modal.type==="group"?"Repartir pago conjunto":"Copia de seguridad"} onClose={()=>{if(!busy)M(null)}}>{err&&<p role="alert" className="alert">{err}</p>}
+ {modal&&<Dialog title={modal.type==="exchange"?(modal.item?"Editar cambio":"Nuevo cambio"):modal.type==="debt"?(modal.item?"Editar deuda":"Nueva deuda"):modal.type==="deposit"?(modal.item?"Editar ahorro":"Anotar ahorro"):modal.type==="payment"?"Registrar abono":modal.type==="group"?"Repartir pago conjunto":"Copia de seguridad"} onClose={()=>{if(!busy){M(null);clearFile();}}}>{err&&<p role="alert" className="alert">{err}</p>}
  {modal.type==="exchange"&&<ExchangeForm item={modal.item} busy={busy} save={async e=>{await save({...book,exchanges:replaceItem(book.exchanges,e)})}}/>}
  {modal.type==="debt"&&<DebtForm item={modal.item} busy={busy} save={async d=>{await save({...book,debts:replaceItem(book.debts,d)})}}/>}
  {modal.type==="payment"&&<PaymentForm debt={modal.item} busy={busy} save={async d=>{await save({...book,debts:replaceItem(book.debts,d)})}}/>}
  {modal.type==="deposit"&&<DepositForm item={modal.item} busy={busy} save={deposit => save({...book, savings: replaceItem(book.savings, deposit)})}/>}
  {modal.type==="group"&&<GroupPayment book={book} busy={busy} onSave={save}/>}
- {modal.type==="backup"&&<><p className="help">Guarda una copia en Archivos antes de cambiar de teléfono o borrar los datos del navegador. Puedes abrir aquí la copia de tu libreta anterior.</p><button className="primary wide" onClick={()=>saveFile(book)}><Download size={17}/>Descargar copia</button><button className="ghost wide" onClick={()=>file.current?.click()}><Upload size={17}/>Abrir una copia guardada</button><input hidden ref={file} type="file" accept=".json,application/json" onChange={async e=>{const f=e.target.files?.[0];e.target.value="";if(!f)return;try{const backup=JSON.parse(await f.text());if(!["mi-libreta/1","mi-libreta/2"].includes(backup.format) || (backup.format==="mi-libreta/2" && !Array.isArray(backup.book?.savings)))throw Error();R(bookSchema.parse(backup.book));setErr("")}catch{setErr("Elige una copia JSON descargada desde esta libreta.");R(null)}}}/>{restore&&<div className="restore"><p>Esta copia tiene {restore.exchanges.length} cambios, {restore.debts.length} deudas y {restore.savings.length} aportes de ahorro. Al restaurarla, reemplazará los datos actuales.</p><button disabled={busy} className="ghost" onClick={()=>save(restore)}>Confirmar restauración</button></div>}</>}
+ {modal.type==="backup"&&<Backup book={book} session={session} file={pendingFile} pick={pickBackup} busy={busy} save={save}/> }
  </Dialog>}
  {message&&<div className="toast" role="status"><Check size={16}/>{message}</div>}</>
 }
