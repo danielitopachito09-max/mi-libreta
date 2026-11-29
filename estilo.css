@@ -225,3 +225,34 @@ main { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
   .pagehead h1 { font-size: 31px; }
   .hero { padding: 16px; }
 }
+
+.fund-card {
+  padding: clamp(20px, 3vw, 32px);
+  background: radial-gradient(ellipse at top right, #293e2a, transparent 68%), #142019;
+  border: 1px solid #3c5333;
+  border-radius: 16px;
+}
+.fund-main, .fund-caption { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fund-main > div { min-width: 0; }
+.fund-main h2 { font-size: 17px; letter-spacing: -.025em; }
+.fund-amount { margin: 11px 0 2px; color: var(--lime); font-size: clamp(36px, 5vw, 60px); font-weight: 650; letter-spacing: -.065em; line-height: 1.08; overflow-wrap: anywhere; }
+.fund-amount span { color: #dce7d7; font-size: 14px; letter-spacing: 0; }
+.fund-target, .fund-caption { color: #bdcdb7; font-size: 13px; }
+.fund-pig { display: grid; place-items: center; flex: none; width: clamp(66px, 9vw, 90px); aspect-ratio: 1; border-radius: 28%; color: var(--lime); background: #2a4227; border: 1px solid #486143; transform: rotate(-5deg); }
+.fund-pig svg { width: 62%; height: 62%; }
+.fund-card progress { display: block; appearance: none; -webkit-appearance: none; overflow: hidden; width: 100%; height: 10px; border: 0; border-radius: 8px; background: #344438; color: var(--lime); margin: 24px 0 9px; }
+.fund-card progress::-webkit-progress-bar { background: #344438; border-radius: 8px; }
+.fund-card progress::-webkit-progress-value { background: var(--lime); border-radius: 8px; }
+.fund-card progress::-moz-progress-bar { background: var(--lime); border-radius: 8px; }
+.fund-caption strong { color: var(--lime); }
+.deposit-list { list-style: none; margin: 0; padding: 0; }
+.deposit-list li { display: flex; align-items: center; gap: 12px; padding: 12px clamp(12px, 2vw, 24px); }
+.deposit-list li + li { border-top: 1px solid var(--line); }
+.deposit-detail { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.deposit-detail time { display: block; color: var(--soft); font-size: 12px; margin-top: 3px; }
+.deposit-list .gain { font-size: 14px; text-align: right; }
+.deposit-list .edit { flex: none; min-height: 42px; min-width: 36px; }
+@media (max-width: 640px) {
+  nav button { padding-inline: 6px; }
+  .deposit-list li { gap: 7px; }
+}

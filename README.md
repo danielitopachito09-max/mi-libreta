@@ -1,6 +1,6 @@
 # Cambios Daniel para iPhone
 
-Registra cambios entre USDT y efectivo. Consulta tu ganancia de lunes a domingo, anota deudas y registra abonos. Los datos se guardan en el dispositivo. Cada teléfono o computadora tiene su propia libreta.
+Registra cambios entre USDT y efectivo. Consulta tu ganancia de lunes a domingo, anota deudas y registra abonos. En **Ahorros**, anota cuánto apartas para tu primer fondo de 100 USD. Los datos se guardan en el dispositivo. Cada teléfono o computadora tiene su propia libreta.
 
 ## Publicar en GitHub
 
@@ -13,7 +13,7 @@ Registra cambios entre USDT y efectivo. Consulta tu ganancia de lunes a domingo,
 
 En Safari pulsa **Compartir** (el cuadrado con flecha hacia arriba) y **Agregar a inicio** o **Añadir a pantalla de inicio**. Si aparece **Abrir como app web**, actívalo. Toca **Agregar**. Abre **Cambios Daniel** desde el ícono con internet la primera vez. Cuando al pie aparezca **Disponible sin internet**, puedes usarla sin conexión.
 
-## Traer tus cambios y deudas
+## Traer tus cambios, deudas y ahorros
 
 1. En la aplicación anterior, abre **Copia de seguridad → Descargar copia**.
 2. Guarda ese archivo JSON en **Archivos** de tu iPhone. Es una copia privada de tus cuentas.

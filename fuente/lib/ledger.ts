@@ -7,11 +7,20 @@ export const curr=["USD","USDT","COP","VES"] as const;
 const exchange=z.object({id,date,direction:z.enum(["USDT","Efectivo"]),cash:money.positive(),usdt:money.positive(),rate:z.number().finite().min(0).max(100),personal:z.number().finite().min(0).max(100).nullable(),gain:money.nullable(),note:text});
 const payment=z.object({id,date,amount:money.positive()});
 const debt=z.object({id,date,person:text.min(1),currency:z.enum(curr),amount:money.positive(),note:text,payments:z.array(payment).max(15000)}).refine(d=>d.payments.every(p=>p.date>=d.date)&&d.payments.reduce((s,p)=>s+p.amount,0)<=d.amount&&new Set(d.payments.map(p=>p.id)).size===d.payments.length);
-export const bookSchema=z.object({exchanges:z.array(exchange).max(25000),debts:z.array(debt).max(15000)}).refine(b=>[b.exchanges,b.debts].every(a=>new Set(a.map(x=>x.id)).size===a.length));
+const deposit = z.object({id, date, amount: money.positive(), note: text});
+export const bookSchema = z.object({
+ exchanges: z.array(exchange).max(25000),
+ debts: z.array(debt).max(15000),
+ savings: z.array(deposit).max(15000).default(() => []),
+}).refine(book => [book.exchanges, book.debts, book.savings].every(
+ entries => new Set(entries.map(entry => entry.id)).size === entries.length
+));
 export type Book=z.infer<typeof bookSchema>;
 export type Exchange=Book["exchanges"][number];
 export type Debt=Book["debts"][number];
-export const fresh=():Book=>({exchanges:[],debts:[]});
+export type Deposit = Book["savings"][number];
+export const savingsGoalCents = 100 * 100;
+export const fresh=():Book=>({exchanges:[],debts:[],savings:[]});
 export const outstanding=(d:Debt)=>d.amount-d.payments.reduce((s,p)=>s+p.amount,0);
 export const fmt=(c:number)=>new Intl.NumberFormat("es-VE",{minimumFractionDigits:2,maximumFractionDigits:2}).format(c/100);
 export const dayName=(s:string,opts:Intl.DateTimeFormatOptions={day:"numeric",month:"short"})=>new Intl.DateTimeFormat("es-VE",opts).format(new Date(s+"T12:00:00"));

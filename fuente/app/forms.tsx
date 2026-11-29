@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {ArrowLeftRight, Check, X} from "lucide-react";
-import {curr,dateKey,dayName,fmt,outstanding,rounded,type Debt,type Exchange} from "../lib/ledger";
+import {curr,dateKey,dayName,fmt,outstanding,rounded,type Debt,type Deposit,type Exchange} from "../lib/ledger";
 export function Dialog({title,onClose,children}:{title:string,onClose:()=>void,children:React.ReactNode}){
  const ref=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close()},[]);
@@ -48,4 +48,30 @@ export function PaymentForm({debt,save,busy}:{debt:Debt,save:(d:Debt)=>Promise<v
  <div className="form-grid"><Field label={"Abono ("+debt.currency+")"}><input autoFocus required type="number" min=".01" max={plain(balance)} step=".01" value={amount} onChange={e=>setAmount(e.target.value)}/></Field><Field label="Fecha del abono"><input type="date" required min={debt.date} value={date} onChange={e=>setDate(e.target.value)}/></Field></div>
  <button type="button" className="textlink" onClick={()=>setAmount(plain(balance))}>Usar el saldo completo</button>
  <div className="calc"><span>Saldo después del abono</span><strong>{fmt(Math.max(0,balance-c(amount)))} {debt.currency}</strong></div><button className="primary wide" disabled={busy}><Check size={17}/>{busy?"Guardando…":"Guardar abono"}</button></form>
+}
+export function DepositForm({item, busy, save}: {
+ item?: Deposit;
+ busy: boolean;
+ save: (deposit: Deposit) => Promise<void>;
+}) {
+ const [amount, setAmount] = useState(item ? plain(item.amount) : "");
+ const [date, setDate] = useState(item?.date ?? today);
+ const [note, setNote] = useState(item?.note ?? "");
+ return <form onSubmit={async event => {
+   event.preventDefault();
+   await save({id: item?.id ?? crypto.randomUUID(), amount: c(amount), date, note: note.trim()});
+ }}>
+   <Field label="Monto que apartaste (USD)">
+     <input type="number" inputMode="decimal" autoFocus required min=".01" max="10000000000"
+       step=".01" placeholder="0,00" value={amount} onChange={event => setAmount(event.target.value)}/>
+   </Field>
+   <Field label="Fecha del ahorro">
+     <input type="date" required value={date} onChange={event => setDate(event.target.value)}/>
+   </Field>
+   <Field label="Nota (opcional)">
+     <input maxLength={200} value={note} placeholder="Por ejemplo, del cambio de hoy"
+       onChange={event => setNote(event.target.value)}/>
+   </Field>
+   <button className="primary wide" disabled={busy}><Check size={17}/>{busy ? "Guardando…" : "Guardar ahorro"}</button>
+ </form>;
 }
