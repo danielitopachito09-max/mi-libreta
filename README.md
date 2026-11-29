@@ -23,3 +23,7 @@ En Safari pulsa **Compartir** (el cuadrado con flecha hacia arriba) y **Agregar 
 ## Editar el código
 
 El sitio ya está listo para publicar. La carpeta **fuente** contiene el código editable de la libreta y sus instrucciones de compilación.
+
+## Proteger la libreta con PIN
+
+En el iPhone, pulsa **Activar PIN**, elige seis números y repítelos. Guarda la clave de recuperación en un lugar privado y confirma el último grupo. Al activar el PIN se cifran los movimientos existentes en ese dispositivo. Se vuelve a bloquear al salir de la app. **Olvidé mi PIN** permite elegir otro con la clave de recuperación. Las nuevas copias se abren con esa clave. Conserva las copias anteriores en un lugar seguro, ya que siguen en su formato original.
