@@ -245,6 +245,7 @@ main { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
 .fund-card progress::-webkit-progress-value { background: var(--lime); border-radius: 8px; }
 .fund-card progress::-moz-progress-bar { background: var(--lime); border-radius: 8px; }
 .fund-caption strong { color: var(--lime); }
+.fund-week { margin-top: 16px; padding-top: 12px; border-top: 1px solid #344438; }
 .deposit-list { list-style: none; margin: 0; padding: 0; }
 .deposit-list li { display: flex; align-items: center; gap: 12px; padding: 12px clamp(12px, 2vw, 24px); }
 .deposit-list li + li { border-top: 1px solid var(--line); }

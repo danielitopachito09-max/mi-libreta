@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {ArrowLeftRight, Check, X} from "lucide-react";
-import {curr,dateKey,dayName,fmt,outstanding,rounded,type Receivable,type Deposit,type Exchange,type AccountSide} from "../lib/ledger";
+import {curr,dateKey,dayName,fmt,outstanding,rounded,savingsGoalCents,type CollectedAmount,type Receivable,type Deposit,type Exchange,type AccountSide} from "../lib/ledger";
 export function Dialog({title,onClose,children}:{title:string,onClose:()=>void,children:React.ReactNode}){
  const ref=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close()},[]);
@@ -11,18 +11,19 @@ function Field({label,children}:{label:string,children:React.ReactNode}){return 
 const today=()=>dateKey(new Date());
 const c=(s:string)=>Math.round(Number(s)*100);
 const plain=(n:number)=>String(n/100);
-export function ExchangeForm({item,save,busy,linked,people}:{item?:Exchange,save:(r:Exchange,debtor:string)=>Promise<void>,busy:boolean,linked?:Receivable,people:string[]}){
+export function ExchangeForm({item,save,busy,linked,people}:{item?:Exchange,save:(r:Exchange,debtor:string,collected:boolean)=>Promise<void>,busy:boolean,linked?:Receivable,people:string[]}){
  const [date,setDate]=useState(item?.date??today),[direction,dir]=useState<Exchange["direction"]>(item?.direction??"USDT");
  const [cash,setCash]=useState(item?plain(item.cash):""),[rate,setRate]=useState(String(item?.rate??2.3));
  const [part,setPart]=useState(item?.personal==null?(item?"":"0.2"):String(item.personal));
  const [mode,setMode]=useState(item&&item.personal===null?(item.gain===null?"Pendiente":"Monto fijo"):"Porcentaje");
  const [fixed,setFixed]=useState(item?.gain!=null?plain(item.gain):""),[note,setNote]=useState(item?.note??"");
  const [later,setLater]=useState(false),[debtor,setDebtor]=useState("");
+ const [collected,setCollected]=useState(false);
  const computed=c(cash)+rounded(c(cash),Number(rate));
  const [usdtOverride,setOverride]=useState(item&&item.usdt!==item.cash+rounded(item.cash,item.rate)?plain(item.usdt):"");
  const gain=mode==="Pendiente"?null:mode==="Monto fijo"?c(fixed):rounded(c(cash),Number(part));
  function applyRate(s:string){setRate(s);if(mode==="Porcentaje"&&!item){if(Number(s)===2.3)setPart("0.2");else if(Number(s)===2.5)setPart("0.1");else setPart("")}}
- return <form onSubmit={async e=>{e.preventDefault();await save({id:item?.id??crypto.randomUUID(),date,direction,cash:c(cash),usdt:usdtOverride?c(usdtOverride):computed,rate:Number(rate),personal:mode==="Porcentaje"?Number(part):null,gain,note},later ? debtor.trim() : "")}}>
+ return <form onSubmit={async e=>{e.preventDefault();await save({id:item?.id??crypto.randomUUID(),date,direction,cash:c(cash),usdt:usdtOverride?c(usdtOverride):computed,rate:Number(rate),personal:mode==="Porcentaje"?Number(part):null,gain,note},later ? debtor.trim() : "",!item && !later && collected)}}>
  <div className="form-grid"><Field label="Fecha"><input type="date" required value={date} onChange={e=>setDate(e.target.value)}/></Field><Field label="Yo entregué"><select value={direction} onChange={e=>dir(e.target.value as Exchange["direction"])}><option>USDT</option><option>Efectivo</option></select></Field>
  <Field label="Efectivo (USD)"><input autoFocus type="number" inputMode="decimal" min=".01" step=".01" required placeholder="0,00" value={cash} onChange={e=>setCash(e.target.value)}/></Field><Field label="Porcentaje del cambio"><input type="number" inputMode="decimal" min="0" max="100" step="any" required value={rate} onChange={e=>applyRate(e.target.value)}/></Field>
  <Field label="Cómo gano"><select value={mode} onChange={e=>setMode(e.target.value)}>{["Porcentaje","Monto fijo","Pendiente"].map(x=><option key={x}>{x}</option>)}</select></Field>
@@ -32,6 +33,7 @@ export function ExchangeForm({item,save,busy,linked,people}:{item?:Exchange,save
  <div className="calc"><div><small>Monto en USDT</small><strong>{fmt(usdtOverride?c(usdtOverride):computed)}</strong></div><div><small>Mi ganancia</small><strong>{gain===null?"Pendiente":fmt(gain)+" USD"}</strong></div></div>
  {linked ? <p className="help">Esta comisión figura en Me deben a nombre de {linked.person}.</p> :
    <><label className="pay-later"><input type="checkbox" checked={later} onChange={e=>setLater(e.target.checked)}/>Me pagan después</label>
+     {!item && !later && date<=today() && gain!==null && gain>0 && <label className="pay-later"><input type="checkbox" checked={collected} onChange={e=>setCollected(e.target.checked)}/>Ya cobré y quiero apartar para ahorros</label>}
      {later && <><Field label="¿Quién te debe la comisión?"><input maxLength={200} required value={debtor} list="personas-cobro" onChange={e=>setDebtor(e.target.value)}/></Field>
        <datalist id="personas-cobro">{people.map(person=><option key={person} value={person}/>)}</datalist>
        <p className="help">{gain===null || gain<=0 ? "Indica cuánto te van a pagar para crear la cuenta por cobrar." : "Al guardar, tu ganancia aparecerá también en Me deben como pendiente de cobro."}</p></>}
@@ -63,8 +65,33 @@ export function PaymentForm({debt,save,busy,side}:{debt:Receivable,save:(d:Recei
  <button type="button" className="textlink" onClick={()=>setAmount(plain(balance))}>Usar el saldo completo</button>
  <div className="calc"><span>{incoming?"Queda por cobrar":"Saldo después del abono"}</span><strong>{fmt(Math.max(0,balance-c(amount)))} {debt.currency}</strong></div><button className="primary wide" disabled={busy}><Check size={17}/>{busy?"Guardando…":incoming?"Guardar cobro":"Guardar abono"}</button></form>
 }
-export function DepositForm({item, busy, save}: {
+export function SetAsideForm({collection, busy, save, skip}: {
+ collection:CollectedAmount; busy:boolean; save:(deposit:Deposit)=>Promise<void>; skip:()=>void;
+}) {
+ const suggestion = rounded(collection.amount,20);
+ const [amount,setAmount] = useState(suggestion ? plain(suggestion) : "");
+ const cents = c(amount);
+ const valid = Number.isSafeInteger(cents) && cents>0 && cents<=collection.amount;
+ return <form onSubmit={async event => {
+   event.preventDefault();
+   if (!valid || busy) return;
+   await save({id:crypto.randomUUID(),date:today(),amount:cents,note:collection.note,
+     ...(collection.receipt ? {receipt:collection.receipt} : {})});
+ }}>
+   <div className="balance"><span>Cobro recibido</span><strong>{fmt(collection.amount)} USD</strong></div>
+   <Field label="¿Cuánto apartaste para tu meta de ahorro?">
+     <input autoFocus required type="number" inputMode="decimal" min=".01" max={plain(collection.amount)}
+       step=".01" value={amount} onChange={e=>setAmount(e.target.value)} />
+   </Field>
+   <p className="help">La sugerencia es el 20 %. Puedes elegir otro monto para tu meta de {savingsGoalCents / 100} USD.</p>
+   <div className="calc" aria-live="polite"><span>Te queda de este cobro</span><strong>{valid ? fmt(collection.amount-cents)+" USD" : "—"}</strong></div>
+   <button className="primary wide" disabled={busy || !valid}><Check size={17}/>{busy ? "Guardando…" : valid ? "Ya aparté "+fmt(cents)+" USD" : "Confirmar ahorro"}</button>
+   <button className="ghost wide" type="button" disabled={busy} onClick={skip}>Ahora no</button>
+ </form>;
+}
+export function DepositForm({item, busy, save, collection}: {
  item?: Deposit;
+ collection?: CollectedAmount;
  busy: boolean;
  save: (deposit: Deposit) => Promise<void>;
 }) {
@@ -73,14 +100,14 @@ export function DepositForm({item, busy, save}: {
  const [note, setNote] = useState(item?.note ?? "");
  return <form onSubmit={async event => {
    event.preventDefault();
-   await save({id: item?.id ?? crypto.randomUUID(), amount: c(amount), date, note: note.trim()});
+   await save({...item,id: item?.id ?? crypto.randomUUID(), amount: c(amount), date, note: note.trim()});
  }}>
    <Field label="Monto que apartaste (USD)">
-     <input type="number" inputMode="decimal" autoFocus required min=".01" max="10000000000"
+     <input type="number" inputMode="decimal" autoFocus required min=".01" max={collection ? plain(collection.amount) : "10000000000"}
        step=".01" placeholder="0,00" value={amount} onChange={event => setAmount(event.target.value)}/>
    </Field>
    <Field label="Fecha del ahorro">
-     <input type="date" required value={date} onChange={event => setDate(event.target.value)}/>
+     <input type="date" required min={collection?.date} value={date} onChange={event => setDate(event.target.value)}/>
    </Field>
    <Field label="Nota (opcional)">
      <input maxLength={200} value={note} placeholder="Por ejemplo, del cambio de hoy"

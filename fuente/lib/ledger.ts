@@ -20,7 +20,10 @@ function validPayments(entry: z.infer<typeof account>) {
 }
 const debt = account.refine(validPayments);
 const receivable = account.extend({exchangeId:id.optional()}).refine(validPayments);
-const deposit = z.object({id, date, amount: money.positive(), note: text});
+const receipt = z.object({accountId:id, paymentId:id});
+const deposit = z.object({id, date, amount: money.positive(), note: text, receipt:receipt.optional()});
+export type Receipt = z.infer<typeof receipt>;
+export const receiptKey = (link: Receipt) => JSON.stringify([link.accountId, link.paymentId]);
 export const bookSchema = z.object({
  notes:z.array(personalNote).max(5000).default(()=>[]), bills:z.array(monthlyBill).max(1000).default(()=>[]),
  exchanges: z.array(exchange).max(25000),
@@ -39,6 +42,21 @@ export const bookSchema = z.object({
    linked.add(entry.exchangeId);
    return true;
  });
+}).refine(book => {
+ const receipts = new Map<string, z.infer<typeof payment>>();
+ for (const account of book.receivables) {
+   if (account.currency !== "USD") continue;
+   for (const payment of account.payments) {
+     receipts.set(receiptKey({accountId:account.id, paymentId:payment.id}), payment);
+   }
+ }
+ return book.savings.every(deposit => {
+   if (!deposit.receipt) return true;
+   const key = receiptKey(deposit.receipt);
+   const payment = receipts.get(key);
+   receipts.delete(key);
+   return !!payment && deposit.amount <= payment.amount && deposit.date >= payment.date;
+ });
 });
 export type Book=z.infer<typeof bookSchema>;
 export type Exchange=Book["exchanges"][number];
@@ -46,6 +64,11 @@ export type Debt=Book["debts"][number];
 export type Receivable=Book["receivables"][number];
 export type AccountSide="debts"|"receivables";
 export type Deposit = Book["savings"][number];
+export type CollectedAmount = {amount:number; date:string; note:string; receipt?:Receipt};
+export function fromReceipt(account:Receivable, payment:Receivable["payments"][number]):CollectedAmount {
+ return {amount:payment.amount, date:payment.date, note:("Cobro de " + account.person).slice(0,200),
+   receipt:{accountId:account.id, paymentId:payment.id}};
+}
 export const savingsGoalCents = 100 * 100;
 export const fresh=():Book=>({exchanges:[],debts:[],receivables:[],savings:[],notes:[],bills:[]});
 export const outstanding=(d:Debt)=>d.amount-d.payments.reduce((s,p)=>s+p.amount,0);

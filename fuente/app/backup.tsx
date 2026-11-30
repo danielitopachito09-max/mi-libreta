@@ -29,10 +29,10 @@ export function Backup({book, session, file, pick, busy, save}: {
         if(!isProtectedBackup(data))throw Error();
         setProtectedCopy(data);return;
       }
-      if(!["mi-libreta/1","mi-libreta/2","mi-libreta/3","mi-libreta/4"].includes(data?.format)) throw Error();
+      if(!["mi-libreta/1","mi-libreta/2","mi-libreta/3","mi-libreta/4","mi-libreta/5"].includes(data?.format)) throw Error();
       if(data.format!=="mi-libreta/1" && !Array.isArray(data.book?.savings)) throw Error();
-      if(data.format==="mi-libreta/4" && (!Array.isArray(data.book?.bills)||!Array.isArray(data.book?.notes)))throw Error();
-      if(["mi-libreta/3","mi-libreta/4"].includes(data.format) && !Array.isArray(data.book?.receivables)) throw Error();
+      if(["mi-libreta/4","mi-libreta/5"].includes(data.format) && (!Array.isArray(data.book?.bills)||!Array.isArray(data.book?.notes)))throw Error();
+      if(["mi-libreta/3","mi-libreta/4","mi-libreta/5"].includes(data.format) && !Array.isArray(data.book?.receivables)) throw Error();
       setRestore(bookSchema.parse(data.book));
     })().catch(()=>{if(alive)setMessage("Elige una copia JSON válida de Cambios Daniel.");});
     return ()=>{alive=false;};

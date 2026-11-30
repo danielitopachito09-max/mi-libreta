@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {ArrowDownLeft, ArrowUpRight, ChevronDown, Pencil, ReceiptText, Wallet} from "lucide-react";
-import {curr, dayName, fmt, outstanding, type AccountSide, type Receivable} from "../lib/ledger";
+import {curr, dateKey, dayName, fmt, outstanding, receiptKey, fromReceipt, type CollectedAmount, type Deposit, type AccountSide, type Receivable} from "../lib/ledger";
 
 export function AccountSwitch({side, change}:{side:AccountSide; change:(side:AccountSide)=>void}) {
  return <div className="account-switch" role="group" aria-label="Tipo de cuenta">
@@ -8,10 +8,13 @@ export function AccountSwitch({side, change}:{side:AccountSide; change:(side:Acc
    <button aria-pressed={side==="receivables"} onClick={()=>change("receivables")}><ArrowDownLeft size={16}/>Me deben</button>
  </div>;
 }
-export function Accounts({side, entries, edit, pay, create}:{
+export function Accounts({side, entries, edit, pay, create, savings, setAside}:{
  side: AccountSide; entries: Receivable[]; edit:(item:Receivable)=>void; pay:(item:Receivable)=>void; create:()=>void;
+ savings:Deposit[]; setAside:(collection:CollectedAmount)=>void;
 }) {
  const incoming = side==="receivables";
+ const today = dateKey(new Date());
+ const savedByReceipt = new Map(savings.flatMap(d=>d.receipt ? [[receiptKey(d.receipt),d.amount] as const] : []));
  const [filter,setFilter]=useState(incoming ? "all" : "open"), [expanded,setExpanded]=useState("");
  const pending=entries.filter(entry=>outstanding(entry)>0);
  const totals=curr.map(currency=>({currency,amount:pending.filter(e=>e.currency===currency)
@@ -47,7 +50,13 @@ export function Accounts({side, entries, edit, pay, create}:{
          <button className="textlink" aria-expanded={expanded===entry.id} onClick={()=>setExpanded(expanded===entry.id?"":entry.id)}>
            {incoming?"Detalle y cobros":"Detalle y abonos"} ({entry.payments.length}) <ChevronDown size={14}/></button>
          {expanded===entry.id && <div className="history"><p>{dayName(entry.date,{day:"numeric",month:"short",year:"numeric"})} · Monto original <b>{fmt(entry.amount)} {entry.currency}</b></p>
-           {entry.payments.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(p=><p key={p.id}>{dayName(p.date,{day:"numeric",month:"short",year:"numeric"})} · {incoming?"Cobro":"Abono"} <b>{fmt(p.amount)} {entry.currency}</b></p>)}
+           {entry.payments.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(p=>{
+             const saved = savedByReceipt.get(receiptKey({accountId:entry.id,paymentId:p.id}));
+             return <div key={p.id}><p>{dayName(p.date,{day:"numeric",month:"short",year:"numeric"})} · {incoming?"Cobro":"Abono"} <b>{fmt(p.amount)} {entry.currency}</b></p>
+               {incoming && entry.currency==="USD" && p.date<=today && (saved ? <small>Apartaste {fmt(saved)} USD</small>
+                 : <button className="textlink" onClick={()=>setAside(fromReceipt(entry,p))}>Apartar de este cobro</button>)}
+             </div>;
+           })}
          </div>}
        </article>;
      })}

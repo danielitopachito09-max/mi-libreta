@@ -1,5 +1,5 @@
 import {Pencil, PiggyBank, Plus} from "lucide-react";
-import {dayName, fmt, savingsGoalCents, type Deposit} from "../lib/ledger";
+import {dateKey, dayName, fmt, monday, shift, savingsGoalCents, type Deposit} from "../lib/ledger";
 
 export function Savings({deposits, onEdit}: {
   deposits: Deposit[];
@@ -9,6 +9,9 @@ export function Savings({deposits, onEdit}: {
   const progress = Math.min(total, savingsGoalCents);
   const percentage = new Intl.NumberFormat("es-VE", {maximumFractionDigits: 2}).format(progress * 100 / savingsGoalCents);
   const remaining = savingsGoalCents - progress;
+  const start = monday(dateKey(new Date()));
+  const end = shift(start,7);
+  const thisWeek = deposits.filter(d=>d.date>=start && d.date<end).reduce((sum,d)=>sum+d.amount,0);
   const byDate = deposits.slice().reverse().sort((a, b) => b.date.localeCompare(a.date));
   return <>
     <section className="fund-card" aria-labelledby="fund-heading">
@@ -26,6 +29,7 @@ export function Savings({deposits, onEdit}: {
         <span>{remaining ? "Te faltan " + fmt(remaining) + " USD" : "¡Llegaste a tu meta!"}</span>
         <strong>{percentage} %</strong>
       </div>
+      <div className="fund-caption fund-week"><span>Apartado esta semana</span><strong>{fmt(thisWeek)} USD</strong></div>
     </section>
     <section className="panel" aria-labelledby="deposit-heading">
       <div className="sectionhead"><h2 id="deposit-heading">Mis aportes</h2></div>
