@@ -1,0 +1,11 @@
+{
+  "name": "copia-cambios-daniel",
+  "private": true,
+  "scripts": {
+    "test": "node pruebas/copia.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "miniflare": "4.20260730.0"
+  }
+}

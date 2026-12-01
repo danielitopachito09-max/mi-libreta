@@ -294,3 +294,6 @@ main { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
 .agenda-search{margin:14px 22px}
 .field textarea{width:100%;padding:12px;color:var(--ink);background:#111813;border:1px solid var(--line);border-radius:9px;font:inherit;resize:vertical}
 @media(max-width:640px){nav button{padding-inline:4px;gap:4px;font-size:13px}.agenda-row,.agenda-note,.agenda-notify,.agenda-empty{padding:14px}.agenda-actions .ghost{padding-inline:8px}.agenda-panel h2{font-size:16px}}
+
+.cloud-backup { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid #344438; }
+.cloud-backup h3 { margin: 0 0 8px; }

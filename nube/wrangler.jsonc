@@ -1,0 +1,10 @@
+{
+  "name": "copia-cambios-daniel",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-11-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{"name": "COPIAS", "class_name": "BackupStore"}]
+  },
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["BackupStore"]}]
+}

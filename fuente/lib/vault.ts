@@ -93,6 +93,12 @@ export async function decryptBook(key: CryptoKey, payload: Packet) {
   try { return bookSchema.parse(JSON.parse(new TextDecoder().decode(bytes))); }
   finally { bytes.fill(0); }
 }
+export async function verifyRecoveryCode(session: Session, code: string) {
+  try {
+    const raw = await unwrap(code,session.info.recovery,"recovery");
+    raw.fill(0);
+  } catch {throw Error("La clave de recuperación no corresponde a esta libreta.");}
+}
 export async function makeBackup(book: Book, session: Session|null) {
   const agenda = book.notes.length || book.bills.length || [...book.debts,...book.receivables].some(a=>a.reminder);
   const hasReceivables = book.receivables.length > 0;
@@ -103,7 +109,7 @@ export async function makeBackup(book: Book, session: Session|null) {
   if (!session) return {format:agenda ? "mi-libreta/4" : hasReceivables ? "mi-libreta/3" : "mi-libreta/2",book};
   return {format:agenda ? agendaFormat : hasReceivables ? newSealedFormat : sealedFormat, recovery:session.info.recovery, payload:await encryptBook(session.key,book)};
 }
-type ProtectedBackup = {format: string; recovery: WrappedKey; payload: Packet};
+export type ProtectedBackup = {format: string; recovery: WrappedKey; payload: Packet};
 export function isProtectedBackup(value: any): value is ProtectedBackup {
   return isSealedFormat(value?.format) && typeof value.recovery?.salt === "string" && value.recovery.salt.length === 24
     && typeof value.recovery.iv === "string" && value.recovery.iv.length === 16

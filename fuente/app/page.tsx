@@ -19,6 +19,7 @@ type Section = keyof typeof sections;
 type Modal={type:"exchange",item?:Exchange}|{type:"debt",item?:Receivable}|{type:"payment",item:Receivable}|{type:"deposit",item?:Deposit}|{type:"backup"}|{type:"setAside",collection:CollectedAmount}|{type:"group"}|{type:"note",item?:Note}|{type:"bill",item?:Bill}|null;
 import {ChangedBook,readBook,writeBook} from "../lib/storage";
 import {Backup} from "./backup";
+import type {RestoreCloud} from "./cloud-backup";
 import type {Session} from "../lib/vault";
 function GroupPayment({book,onSave,busy}:{book:Book,onSave:(b:Book,cents:number)=>Promise<void>,busy:boolean}){
  const pending=book.exchanges.filter(e=>e.gain===null); const [ids,setIds]=useState<string[]>([]),[amount,setAmount]=useState("");
@@ -31,8 +32,8 @@ function GroupPayment({book,onSave,busy}:{book:Book,onSave:(b:Book,cents:number)
  {pending.map(r=><label className="choose" key={r.id}><input type="checkbox" checked={ids.includes(r.id)} onChange={e=>setIds(e.target.checked?[...ids,r.id]:ids.filter(i=>i!==r.id))}/><span>{dayName(r.date)} · {fmt(r.cash)} USD</span><b>{shares.some(s=>s.id===r.id)?fmt(shares.find(s=>s.id===r.id)!.value):"—"}</b></label>)}
  <button className="primary wide" disabled={busy||rows.length<2}>Guardar reparto</button></form>
 }
-export default function Home({session,onSecurity,onCheckLock,pickBackup,pendingFile,clearFile}: {
- session:Session|null; onSecurity:()=>void; onCheckLock:()=>void; pickBackup:()=>void; pendingFile:File|null; clearFile:()=>void;
+export default function Home({session,onSecurity,onCheckLock,pickBackup,pendingFile,clearFile,restoreCloud}: {
+ restoreCloud:RestoreCloud; session:Session|null; onSecurity:()=>void; onCheckLock:()=>void; pickBackup:()=>void; pendingFile:File|null; clearFile:()=>void;
 }){
  const [book,setBook]=useState<Book>(fresh),[rev,setRev]=useState(0),[ready,setReady]=useState(false),[offline,setOffline]=useState(false),[err,setErr]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const [view,V]=useState<Section>(()=>location.hash==="#agenda"?"agenda":"exchanges"),[selected,setWeek]=useState(()=>monday(dateKey(new Date()))),[modal,M]=useState<Modal>(null),[side,setSide]=useState<AccountSide>("debts");
@@ -147,7 +148,7 @@ export default function Home({session,onSecurity,onCheckLock,pickBackup,pendingF
  {modal.type==="setAside"&&<SetAsideForm collection={modal.collection} busy={busy} save={saveDeposit} skip={()=>M(null)}/>}
  {modal.type==="deposit"&&<DepositForm item={modal.item} busy={busy} collection={account && payment ? fromReceipt(account,payment) : undefined} save={saveDeposit}/>}
  {modal.type==="group"&&<GroupPayment book={book} busy={busy} onSave={(next,amount)=>save(next, amount>0 ? {type:"setAside",collection:{amount,date:dateKey(new Date()),note:"Pago conjunto del socio"}} : null)}/>}
- {modal.type==="backup"&&<Backup book={book} session={session} file={pendingFile} pick={pickBackup} busy={busy} save={save}/> }
+ {modal.type==="backup"&&<Backup book={book} revision={rev} restoreCloud={restoreCloud} session={session} file={pendingFile} pick={pickBackup} busy={busy} save={save}/> }
  </Dialog>}
  {message&&<div className="toast" role="status"><Check size={16}/>{message}</div>}</>
 }

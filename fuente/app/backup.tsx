@@ -3,8 +3,11 @@ import {Download, Upload} from "lucide-react";
 import {bookSchema, dateKey, type Book} from "../lib/ledger";
 import {isProtectedBackup, makeBackup, openProtectedBackup, isSealedFormat, type Session} from "../lib/vault";
 
-export function Backup({book, session, file, pick, busy, save}: {
-  book:Book; session:Session|null; file:File|null; pick:()=>void; busy:boolean; save:(book:Book)=>Promise<void>;
+import {CloudBackup, type RestoreCloud} from "./cloud-backup";
+import {cloudAvailable} from "../lib/cloud-backup";
+
+export function Backup({book, session, file, pick, busy, save, revision, restoreCloud}: {
+  revision:number; restoreCloud:RestoreCloud; book:Book; session:Session|null; file:File|null; pick:()=>void; busy:boolean; save:(book:Book)=>Promise<void>;
 }) {
   const [url,setUrl]=useState(""), [message,setMessage]=useState("");
   const [restore,setRestore]=useState<Book|null>(null);
@@ -45,6 +48,7 @@ export function Backup({book, session, file, pick, busy, save}: {
     finally {setDecrypting(false);}
   }
   return <>
+    {cloudAvailable && !file && <CloudBackup book={book} session={session} revision={revision} restore={restoreCloud}/>}
     <p className="help">{session ? "Las nuevas copias están cifradas. Para abrirlas necesitarás tu clave de recuperación." :
       "Guarda una copia en Archivos antes de cambiar de teléfono. Puedes abrir aquí una copia anterior."}</p>
     {url ? <a className="primary wide" href={url} download={"Cambios-Daniel-"+dateKey(new Date())+(session?"-cifrada":"")+".json"}>
