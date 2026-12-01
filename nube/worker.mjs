@@ -47,7 +47,7 @@ export class BackupStore {
   constructor(ctx, env) {
     this.storage = ctx.storage;
     this.sql = ctx.storage.sql;
-    this.setup = env.CODIGO_DE_ACTIVACION;
+    this.activationHash = env.HUELLA_DE_ACTIVACION;
     this.sql.exec('CREATE TABLE IF NOT EXISTS estado (id INTEGER PRIMARY KEY CHECK(id=1), owner TEXT NOT NULL, version TEXT NOT NULL, updated TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS partes (pos INTEGER PRIMARY KEY, data TEXT NOT NULL)');
   }
@@ -65,7 +65,7 @@ export class BackupStore {
     }
     if (!existing) {
       const activation = request.headers.get('X-Activacion') || '';
-      if (!this.setup || !activation || await digest(activation) !== await digest(this.setup)) return reply(428);
+      if (!this.activationHash || !activation || await digest(activation) !== this.activationHash) return reply(428);
     }
     const matches = row => row
       ? row.owner === owner && request.headers.get('If-Match') === row.version

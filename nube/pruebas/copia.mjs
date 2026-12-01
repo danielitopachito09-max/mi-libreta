@@ -1,7 +1,7 @@
 import {Miniflare} from "miniflare";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {randomBytes} from "node:crypto";
+import {createHash, randomBytes} from "node:crypto";
 import {build} from "esbuild";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -14,7 +14,7 @@ const {default:client}=await import(pathToFileURL(bundle).href);
 const source=await readFile(new URL("../worker.mjs",import.meta.url),"utf8");
 const setup=randomBytes(24).toString("hex");
 const mf=new Miniflare({modules:true,script:source,compatibilityDate:"2025-11-01",
- durableObjects:{COPIAS:{className:"BackupStore",useSQLite:true}},bindings:{CODIGO_DE_ACTIVACION:setup}});
+ durableObjects:{COPIAS:{className:"BackupStore",useSQLite:true}},bindings:{HUELLA_DE_ACTIVACION:createHash("sha256").update(setup).digest("hex")}});
 const ledger=client.fresh(), code=client.createRecoveryCode(), session=await client.createSession("792631",code);
 ledger.notes.push({id:"nota",title:"Prueba privada",body:"Dato de prueba local"});
 ledger.debts.push({id:"d",person:"Contacto de prueba",amount:12345,date:"2026-11-29",currency:"USD",note:"",payments:[]});
