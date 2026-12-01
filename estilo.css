@@ -132,10 +132,10 @@ th:first-child,td:first-child{padding-left:17px}
 @media(max-width:640px){
 header{height:auto}
 .navwrap{padding:14px 16px 9px;flex-wrap:wrap;gap:10px}
-.brand{font-size:21px}
+.brand{font-size:18px;gap:7px}
 .brand-icon{width:33px;height:33px}
-.backup{order:1}
-.backup span{display:none}
+.navwrap .backup{order:1;gap:5px;padding:6px 8px;min-height:44px}
+.backup span{max-width:66px;line-height:1.2}
 nav{order:2;flex-basis:100%;width:100%;padding-top:4px}
 nav button{flex:1}
 main{padding:24px 14px 22px}
@@ -269,7 +269,12 @@ main { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
 .protected-import { margin-top:16px; }
 .privacy-curtain #app { visibility:hidden; }
 .privacy-curtain::after { content:"Cambios Daniel"; position:fixed; inset:0; z-index:10000; display:grid; place-items:center; background:#0b0e0c; color:var(--lime); font-size:22px; font-weight:700; }
-@media (max-width:640px) { .pin-action { order:1; padding:7px 9px; }.navwrap{column-gap:8px;} }
+@media (max-width:640px) { .pin-action { order:1; gap:4px; padding:7px 6px; font-size:12px; }.navwrap{column-gap:8px;} }
+@media (max-width:390px) {
+  .navwrap .brand { flex-basis:100%; }
+  .navwrap .pin-action { margin-left:0; }
+  .navwrap .backup span { max-width:none; }
+}
 @media (min-width:641px) and (max-width:790px) { .backup span { display:none; } }
 
 .account-switch { display:inline-flex; flex-wrap:wrap; gap:4px; padding:4px; margin:0 0 16px; background:#151a17; border:1px solid var(--line); border-radius:12px; }
