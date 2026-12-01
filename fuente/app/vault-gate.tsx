@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState, type FormEvent} from "react";
 import {flushSync} from "react-dom";
 import Home from "./page";
+import type {RestoreCloud} from "./cloud-backup";
 import {bookSchema} from "../lib/ledger";
 import {ChangedBook, readRecord, replaceRecord} from "../lib/storage";
 import {createRecoveryCode, createSession, decryptBook, encryptBook, resetVaultPIN, unlockVault, type Session} from "../lib/vault";
@@ -131,12 +132,21 @@ export default function VaultGate() {
     } else {await inspect();return;}
     guarded.current=true;setSession(null);setView("locked");announceChange();
   }
+  const restoreCloud:RestoreCloud = async (book,code,pin,revision) => {
+    const ticket=epoch.current, previousId=session?.info.id ?? null;
+    const access=await createSession(pin,code);
+    const payload=await encryptBook(access.key,book);
+    if (ticket!==epoch.current || document.hidden) throw Error("Abre tu libreta para confirmar la restauración.");
+    try {await replaceRecord({vault:{...access.info,payload}},revision,previousId);}
+    catch(e){if(e instanceof ChangedBook) throw Error("La libreta cambió. Vuelve a abrirla antes de restaurar."); throw e;}
+    guarded.current=true;setSession(null);setView("locked");announceChange();
+  };
   const title=view==="setup" ? "Activar PIN" : view==="recover" ? "Recuperar acceso" : view==="locked" ? "Libreta bloqueada" : "Cambios Daniel";
   return <>
     <input hidden type="file" accept=".json,application/json" ref={fileInput} onChange={e=>{
       const file=e.target.files?.[0];e.target.value="";if(file)setPendingFile(file);
     }}/>
-    {view==="open" ? <Home session={session} onSecurity={()=>session ? lock() : setView("setup")} onCheckLock={inspect}
+    {view==="open" ? <Home session={session} restoreCloud={restoreCloud} onSecurity={()=>session ? lock() : setView("setup")} onCheckLock={inspect}
       pickBackup={()=>fileInput.current?.click()} pendingFile={pendingFile} clearFile={()=>setPendingFile(null)}/> :
       <main className="lock-page"><section className="lock-panel">
         <div className="brand"><img className="brand-icon" src="./icono-192.png?v=3" alt=""/><span>Cambios <b>Daniel</b></span></div>
